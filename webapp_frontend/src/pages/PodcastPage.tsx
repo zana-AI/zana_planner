@@ -15,12 +15,12 @@ export function PodcastPage({ contentId, clubId }: { contentId: string; clubId?:
   const audio = useRef<HTMLAudioElement>(null);
   // Opening a flashcard's source should only move the listening bookmark after playback starts.
   const rememberPosition = useRef(start === undefined);
+  const initialSeek = useRef(start);
   const checkpoint = useRef(0);
   const savedPosition = useRef(0);
   const pendingWrite = useRef(Promise.resolve());
   const [item, setItem] = useState<PodcastOpenResponse>();
   const [captions, setCaptions] = useState<PodcastTranscriptResponse>();
-  const [canSeek, setCanSeek] = useState(false);
   const [activeCue, setActiveCue] = useState(-1);
   const [openFailed, setOpenFailed] = useState(!contentId);
   const [playFailed, setPlayFailed] = useState(false);
@@ -150,8 +150,7 @@ export function PodcastPage({ contentId, clubId }: { contentId: string; clubId?:
                 preload="metadata"
                 src={item.audio_url}
                 onLoadedMetadata={({ currentTarget: media }) => {
-                  setCanSeek(true);
-                  if (start !== undefined) media.currentTime = Math.min(start, media.duration);
+                  if (initialSeek.current !== undefined) media.currentTime = Math.min(initialSeek.current, media.duration);
                   else if (media.duration > checkpoint.current + 1) media.currentTime = checkpoint.current;
                 }}
                 onPlay={() => { rememberPosition.current = true; }}
@@ -162,7 +161,7 @@ export function PodcastPage({ contentId, clubId }: { contentId: string; clubId?:
                 onPause={() => savePosition()}
                 onSeeked={() => savePosition()}
                 onEnded={() => savePosition()}
-                onError={() => { setPlayFailed(true); setCanSeek(false); }}
+                onError={() => setPlayFailed(true)}
               />
             )}
             {!item.audio_url && item.embed_url && <iframe
@@ -177,12 +176,14 @@ export function PodcastPage({ contentId, clubId }: { contentId: string; clubId?:
             {shareStatus && <p role="status">{shareStatus}</p>}
           </section>
           {!!cues?.length && <PodcastTranscript contentId={contentId} clubId={clubId} cues={cues}
-            language={captions?.language} activeCue={activeCue} canSeek={canSeek}
+            language={captions?.language} activeCue={activeCue} canSeek={!playFailed}
             onPause={() => audio.current?.pause()} onSeek={(index) => {
               const media = audio.current;
-              if (!media?.readyState || !cues) return;
+              if (!media) return;
               rememberPosition.current = true;
-              media.currentTime = cues[index].start;
+              const time = cues[index].start;
+              if (media.readyState) media.currentTime = time;
+              else initialSeek.current = time;
               setActiveCue(index);
               void media.play().catch(() => undefined);
             }} />}

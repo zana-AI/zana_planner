@@ -54,16 +54,25 @@ test('a saved feed supports interactive captions, timestamp links, and resume', 
   let timedTranscript = true;
   let wordSaved = false;
   let position = 4;
+  let releaseAudio;
   page.on('pageerror', (err) => errors.push(err.message));
+  await page.exposeFunction('releasePodcastAudio', () => releaseAudio?.());
   await page.addInitScript(() => {
     localStorage.setItem('telegram_auth_token', 'offline-test');
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      void window.releasePodcastAudio();
+      return play.call(this);
+    };
     Object.defineProperty(window, 'speechSynthesis', { value: {
       cancel() {}, speak(utterance) { window.spoken = { word: utterance.text, language: utterance.lang }; },
     } });
   });
-  await page.route('**/*', (route) => {
+  let waitForPlay;
+  await page.route('**/*', async (route) => {
     const url = new URL(route.request().url());
     if (url.href === audioUrl) {
+      if (waitForPlay) await waitForPlay;
       const range = route.request().headers().range?.match(/^bytes=(\d+)-(\d*)$/);
       if (range) {
         const start = Number(range[1]);
@@ -172,5 +181,13 @@ test('a saved feed supports interactive captions, timestamp links, and resume', 
   await expect(embed).toHaveAttribute('allow', /encrypted-media/);
   await expect(page.frameLocator('iframe.podcast-embed').getByRole('button', { name: 'Play Spotify episode' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Open source' })).toHaveAttribute('href', 'https://open.spotify.com/episode/' + spotifyId);
+
+  timedTranscript = true;
+  waitForPlay = new Promise((resolve) => { releaseAudio = resolve; });
+  await page.goto(`${origin}/podcast?content_id=episode`, { waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('button', { name: 'Play from 0:08' })).toBeEnabled();
+  assert.equal(await audio.evaluate((media) => media.readyState), 0);
+  await page.getByRole('button', { name: 'Play from 0:08' }).click();
+  await expect.poll(() => audio.evaluate((media) => media.currentTime)).toBeGreaterThanOrEqual(8);
   assert.deepEqual(errors, []);
 });
