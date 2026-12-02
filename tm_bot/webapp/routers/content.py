@@ -551,15 +551,72 @@ def open_podcast(content_id: str, club_id: str | None = None, user_id: int = Dep
 def get_podcast_transcript(
     content_id: str, club_id: str | None = None, user_id: int = Depends(get_current_user),
 ):
-    from services.podcast_sources import podcast_transcript
+    from services.podcast_sources import caption_language, podcast_transcript
+    from utils.text_language import detect_text_language
 
     _, item = _podcast_item(content_id, user_id, club_id)
-    url = (item.get("metadata_json") or {}).get("transcript_url")
+    metadata = item.get("metadata_json") or {}
+    url = metadata.get("transcript_url")
     try:
-        return {"cues": podcast_transcript(url) if url else []}
+        cues = podcast_transcript(url) if url else []
     except Exception as exc:
         logger.info("Podcast transcript fetch failed: %s", type(exc).__name__)
         raise HTTPException(502, "Publisher transcript unavailable") from exc
+    language = caption_language(metadata.get("transcript_language"), item.get("language"), metadata.get("language"))
+    if not language and cues:
+        language = detect_text_language(" ".join(cue["text"] for cue in cues[:50])[:6000])
+    return {"cues": cues, "language": language}
+
+
+class PodcastWordRequest(BaseModel):
+    word: str = Field(min_length=1, max_length=120)
+    context: str = Field(max_length=1200)
+    translation: str = Field(default="", max_length=500)
+    seconds: float = Field(ge=0, le=604800)
+    source_language: str | None = Field(default=None, max_length=35)
+    target_language: Literal["en", "fa", "fr"]
+
+
+@router.post("/content/{content_id}/podcast/words")
+def save_podcast_word(
+    content_id: str, body: PodcastWordRequest, club_id: str | None = None,
+    user_id: int = Depends(get_current_user),
+):
+    from services.flashcard_service import save_context_note
+    from services.podcast_sources import caption_language
+
+    _, item = _podcast_item(content_id, user_id, club_id)
+    metadata = item.get("metadata_json") or {}
+    if not metadata.get("transcript_url"):
+        raise HTTPException(404, "Podcast transcript not found")
+    word = " ".join(body.word.split())
+    if not word:
+        raise HTTPException(422, "A word is required")
+    language = caption_language(
+        metadata.get("transcript_language"), item.get("language"), metadata.get("language"), body.source_language,
+    )
+    code = (language or "").split("-", 1)[0].lower()
+    deck = {"en": "English", "fr": "French", "fa": "Persian"}.get(code, code.upper())
+    title = item.get("title") or "Podcast"
+    context = body.context.strip()
+    return save_context_note(
+        str(user_id), deck_path=f"{deck}::Podcasts" if deck else "Podcasts", source="podcast",
+        fields={
+            "front": word,
+            "back": body.translation.strip(),
+            "example": context,
+            "source_sentence": context,
+            "source_url": item.get("canonical_url") or item.get("original_url"),
+            "source_title": title,
+            "source_language": language,
+            "source_start": body.seconds,
+            "translation_language": body.target_language,
+        },
+        references=[{
+            "kind": "content", "content_id": content_id, "label": title,
+            "locator": {"media_type": "podcast", "start_ms": round(body.seconds * 1000)},
+        }],
+    )
 
 
 class PodcastPositionRequest(BaseModel):

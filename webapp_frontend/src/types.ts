@@ -798,6 +798,11 @@ export interface TranscriptCue {
   text: string;
 }
 
+export interface PodcastTranscriptResponse {
+  cues: TranscriptCue[];
+  language?: string | null;
+}
+
 export interface PdfOpenResponse extends HeatmapData {
   content_id: string;
   asset_id: string;

@@ -127,3 +127,18 @@ def test_video_save_preserves_existing_card_and_adds_context(monkeypatch):
     assert "back" not in state["updates"][0]
     assert "example" not in state["updates"][0]
     assert len(result["references"]) == 1
+
+    def save_episode(content_id):
+        return flashcard_service.save_context_note(
+            "42", deck_path="French::Podcasts", source="podcast",
+            fields={"front": "un appui", "back": "support", "source_url": f"https://podcast.example/{content_id}", "source_start": 12.5},
+            references=[{"kind": "content", "content_id": content_id,
+                         "locator": {"media_type": "podcast", "start_ms": 12500}}],
+        )
+
+    save_episode("episode-one")
+    save_episode("episode-one")
+    from_second_episode = save_episode("episode-two")
+    assert [ref.get("content_id") for ref in from_second_episode["references"]] == [None, "episode-one", "episode-two"]
+    assert from_second_episode["deck_id"] == "deck-edito"
+    assert from_second_episode["fields"]["back"] == "un soutien"

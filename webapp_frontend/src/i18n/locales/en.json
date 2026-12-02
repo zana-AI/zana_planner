@@ -423,6 +423,7 @@
     "changeDecks": "Change decks",
     "chooseDeck": "Choose a deck",
     "watchMoment": "Hear it at {{time}}",
+    "listenMoment": "Hear it in the episode at {{time}}",
     "rating": {
       "again": "Again",
       "againHint": "forgot",
@@ -947,7 +948,13 @@
     "copyLink": "Copy episode link",
     "transcript": "Transcript",
     "noTranscript": "The publisher hasn’t provided timed captions for this episode.",
-    "captionsFailed": "The publisher’s captions couldn’t be loaded."
+    "captionsFailed": "The publisher’s captions couldn’t be loaded.",
+    "playFrom": "Play from {{time}}",
+    "followPlayback": "Follow playback",
+    "wordLookup": "Word lookup for {{word}}",
+    "listenWord": "Pronounce word",
+    "translationUnavailable": "Translation unavailable.",
+    "pronunciationUnavailable": "Pronunciation is unavailable on this device."
   },
   "pdfReader": {
     "loadingPdf": "Loading PDF...",

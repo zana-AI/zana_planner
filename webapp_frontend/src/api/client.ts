@@ -41,7 +41,6 @@ import type {
   HeatmapData,
   ConsumeEventRequest,
   PodcastOpenResponse,
-  TranscriptCue,
   PdfOpenResponse,
   PdfHighlight,
   CreatePdfHighlightRequest,
@@ -481,9 +480,23 @@ class ApiClient {
     return this.request(`/content/${encodeURIComponent(contentId)}/podcast${query}`);
   }
 
-  async getPodcastTranscript(contentId: string, clubId?: string): Promise<{ cues: TranscriptCue[] }> {
+  async getPodcastTranscript(contentId: string, clubId?: string): Promise<import('../types').PodcastTranscriptResponse> {
     const query = clubId ? `?club_id=${encodeURIComponent(clubId)}` : '';
     return this.request(`/content/${encodeURIComponent(contentId)}/podcast/transcript${query}`);
+  }
+
+  async savePodcastWord(contentId: string, payload: {
+    word: string;
+    context: string;
+    translation: string;
+    seconds: number;
+    source_language?: string;
+    target_language: string;
+  }, clubId?: string): Promise<import('../types').FlashcardNote> {
+    const query = clubId ? `?club_id=${encodeURIComponent(clubId)}` : '';
+    return this.request(`/content/${encodeURIComponent(contentId)}/podcast/words${query}`, {
+      method: 'POST', body: JSON.stringify(payload),
+    });
   }
 
   async savePodcastPosition(contentId: string, seconds: number): Promise<{ saved: boolean }> {

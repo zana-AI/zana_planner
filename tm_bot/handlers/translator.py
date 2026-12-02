@@ -41,6 +41,7 @@ _LANGUAGE_NAMES = {
     "en": "English",
     "fa": "Persian (Farsi)",
     "fr": "French",
+    "und": "the language of the source text",
 }
 
 _SYSTEM_PROMPT = (

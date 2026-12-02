@@ -15,7 +15,7 @@ RSS = b"""<rss xmlns:podcast="https://podcastindex.org/namespace/1.0"
     <item><title>Selected episode</title><guid>target</guid>
         <itunes:duration>42:17</itunes:duration>
         <enclosure url="https://media.example.org/selected" type="audio/mpeg"/>
-        <podcast:transcript type="application/x-subrip" url="/selected.srt"/>
+        <podcast:transcript type="application/x-subrip" url="/selected.srt" language="fr-CA"/>
     </item></channel></rss>"""
 
 
@@ -33,6 +33,7 @@ def test_apple_uses_exact_episode_and_share_link_round_trips(monkeypatch):
     assert item["title"] == "Selected episode"
     assert item["metadata"]["audio_url"] == "https://media.example.org/selected"
     assert item["metadata"]["transcript_url"] == "https://feeds.example.org/selected.srt"
+    assert item["metadata"]["transcript_language"] == "fr-CA"
     assert item["duration"] * 3600 == pytest.approx(2537)
     assert ContentService().detect_urls(item["canonical_url"]) == [item["canonical_url"]]
     assert podcast_sources.describe_podcast(item["canonical_url"]) == item

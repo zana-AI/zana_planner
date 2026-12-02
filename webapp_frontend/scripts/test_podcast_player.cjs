@@ -31,7 +31,7 @@ function silentWav() {
   return data;
 }
 
-test('a saved feed opens in the mobile player, seeks by caption, and restores position', async (t) => {
+test('a saved feed supports interactive captions, timestamp links, and resume', async (t) => {
   const server = spawn(process.execPath, [
     'node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', '5198', '--strictPort', '--force',
   ], { stdio: 'ignore' });
@@ -47,9 +47,15 @@ test('a saved feed opens in the mobile player, seeks by caption, and restores po
   const errors = [];
   const wav = silentWav();
   let saved = false;
+  let wordSaved = false;
   let position = 4;
   page.on('pageerror', (err) => errors.push(err.message));
-  await page.addInitScript(() => localStorage.setItem('telegram_auth_token', 'offline-test'));
+  await page.addInitScript(() => {
+    localStorage.setItem('telegram_auth_token', 'offline-test');
+    Object.defineProperty(window, 'speechSynthesis', { value: {
+      cancel() {}, speak(utterance) { window.spoken = { word: utterance.text, language: utterance.lang }; },
+    } });
+  });
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url());
     if (url.href === audioUrl) {
@@ -77,7 +83,25 @@ test('a saved feed opens in the mobile player, seeks by caption, and restores po
     } });
     if (url.pathname.endsWith('/podcast/transcript')) return route.fulfill({ json: {
       cues: [{ start: 4, end: 6, text: 'Bonjour !' }, { start: 8, end: 10, text: 'On continue.' }],
+      language: 'fr-FR',
     } });
+    if (url.pathname === '/api/flashcards/lookup') {
+      assert.deepEqual(route.request().postDataJSON(), {
+        word: 'Bonjour', context: 'Bonjour !', source_language: 'fr', target_language: 'en',
+      });
+      return route.fulfill({ json: { available: true, translation: 'Hello' } });
+    }
+    if (url.pathname.endsWith('/podcast/words')) {
+      assert.deepEqual(route.request().postDataJSON(), {
+        word: 'Bonjour', context: 'Bonjour !', seconds: 4, translation: 'Hello',
+        source_language: 'fr-FR', target_language: 'en',
+      });
+      wordSaved = true;
+      return route.fulfill({ json: { note_id: 'word' } });
+    }
+    if (url.pathname === '/api/flashcards/content-notes') {
+      return route.fulfill({ json: { items: wordSaved ? [{ front: 'Bonjour' }] : [] } });
+    }
     if (url.pathname.endsWith('/podcast/position')) {
       position = route.request().postDataJSON().seconds;
       return route.fulfill({ json: { saved: true } });
@@ -93,11 +117,29 @@ test('a saved feed opens in the mobile player, seeks by caption, and restores po
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await page.getByText(item.title).click();
   await expect(page.getByRole('heading', { name: item.title })).toBeVisible();
-  await expect.poll(() => page.locator('audio').evaluate((audio) => audio.currentTime)).toBe(4);
-  await page.getByRole('button', { name: /On continue/ }).click();
-  await expect.poll(() => position).toBe(8);
+  const audio = page.locator('audio');
+  await expect.poll(() => audio.evaluate((media) => media.currentTime)).toBe(4);
+  await page.getByRole('button', { name: 'Play from 0:04' }).click();
+  await expect.poll(() => audio.evaluate((media) => media.paused)).toBe(false);
+  const word = page.getByRole('button', { name: 'Bonjour', exact: true });
+  await word.click();
+  await expect.poll(() => audio.evaluate((media) => media.paused)).toBe(true);
+  await expect(page.getByText('Hello', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Pronounce word' }).click();
+  assert.deepEqual(await page.evaluate(() => window.spoken), { word: 'Bonjour', language: 'fr-FR' });
+  await page.getByRole('button', { name: 'Save card' }).click();
+  await expect(word).toHaveAttribute('data-saved', 'true');
+  await page.getByRole('button', { name: 'Play from 0:08' }).click();
+  await expect.poll(() => audio.evaluate((media) => media.paused)).toBe(false);
+  await expect.poll(() => position).toBeGreaterThanOrEqual(8);
+  await audio.evaluate((media) => media.pause());
+  const checkpoint = position;
   await page.reload();
-  await expect.poll(() => page.locator('audio').evaluate((audio) => audio.currentTime)).toBe(8);
+  await expect.poll(() => audio.evaluate((media) => media.currentTime)).toBe(checkpoint);
+  await expect(word).toHaveAttribute('data-saved', 'true');
+  await page.goto(`${origin}/podcast?content_id=episode&start=4`);
+  await expect.poll(() => audio.evaluate((media) => media.currentTime)).toBe(4);
+  assert.equal(position, checkpoint);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   assert.deepEqual(errors, []);
 });

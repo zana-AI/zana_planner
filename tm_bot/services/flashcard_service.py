@@ -418,11 +418,11 @@ def save_context_note(
     references: Optional[List[Dict[str, Any]]] = None,
     source: str = "context",
 ) -> dict:
-    """Save a video-mined word while preserving any existing card.
+    """Save a word from timed media while preserving any existing card.
 
     A normal authoring upsert replaces fields and deck by design. Subtitle
     mining is additive: if the word already exists, keep its definition, deck,
-    scheduling and primary example, then attach this video as another context.
+    scheduling and primary example, then attach the new context.
     """
     key = normalise_key(fields.get("front", ""))
     if not key:
@@ -504,6 +504,7 @@ def save_context_note(
             locator = reference.get("locator") or {}
             duplicate = any(
                 existing_ref.get("kind") == reference.get("kind")
+                and existing_ref.get("content_id") == reference.get("content_id")
                 and (existing_ref.get("locator") or {}) == locator
                 for existing_ref in current_references
             )

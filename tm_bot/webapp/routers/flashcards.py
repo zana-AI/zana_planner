@@ -10,6 +10,7 @@ keep this feature self-contained.
 """
 
 import asyncio
+import re
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -172,7 +173,7 @@ async def lookup_word(
     """
     source = payload.source_language.strip().lower().split("-", 1)[0]
     target = payload.target_language.strip().lower().split("-", 1)[0]
-    if source not in _LOOKUP_LANGUAGES or target not in _LOOKUP_LANGUAGES:
+    if not re.fullmatch(r"[a-z]{2,3}", source) or target not in _LOOKUP_LANGUAGES:
         raise HTTPException(status_code=422, detail="Unsupported language")
 
     word = " ".join(payload.word.strip().split())

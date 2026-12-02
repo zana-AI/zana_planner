@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { apiClient } from '../api/client';
 import { formatNumber } from '../i18n/format';
 import type {
@@ -44,6 +44,18 @@ function pdfSourceUrl(card: FlashcardQueueCard): string | null {
   if (!reference?.content_id) return null;
   const page = Number(reference.locator.page);
   return `/pdf-reader?content_id=${encodeURIComponent(reference.content_id)}${Number.isFinite(page) ? `&page=${Math.max(1, Math.floor(page))}` : ''}&return_to=${encodeURIComponent(currentAppPath())}`;
+}
+
+function podcastMoment(card: FlashcardQueueCard) {
+  const reference = card.references.find((item) => item.content_id && item.locator?.media_type === 'podcast');
+  const offset = reference?.locator.start_ms;
+  if (!reference?.content_id || typeof offset !== 'number' || !Number.isFinite(offset) || offset < 0) return null;
+  const seconds = offset / 1000;
+  return {
+    url: `/podcast?content_id=${encodeURIComponent(reference.content_id)}&start=${seconds}`,
+    seconds,
+    title: reference.label,
+  };
 }
 
 function formatMoment(seconds: number): string {
@@ -239,6 +251,7 @@ function ReviewPane({
   const isReversed = card.note_type !== 'grammar' && Boolean(card.fields.back) && direction === 'production';
 
   const momentUrl = videoMomentUrl(card.fields, i18n.language);
+  const episodeMoment = podcastMoment(card);
   const pdfUrl = pdfSourceUrl(card);
   // `source_sentence` is the cleaned-up transcript line; `example` is whatever
   // the original import carried. Prefer the sentence when a card has one.
@@ -334,6 +347,15 @@ function ReviewPane({
                 </span>
               </a>
             ) : null}
+            {episodeMoment && (
+              <Link className="fc-moment" to={episodeMoment.url} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()}>
+                <span className="fc-moment-play" aria-hidden="true">&#9654;</span>
+                <span className="fc-moment-text">
+                  {t('flashcards.listenMoment', { time: formatMoment(episodeMoment.seconds) })}
+                  {episodeMoment.title && <span className="fc-moment-title">{episodeMoment.title}</span>}
+                </span>
+              </Link>
+            )}
             {pdfUrl ? (
               <a className="fc-moment" href={pdfUrl} onClick={(event) => event.stopPropagation()}>
                 <span className="fc-moment-play" aria-hidden="true">↗</span>

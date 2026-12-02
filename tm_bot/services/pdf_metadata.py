@@ -3,13 +3,9 @@
 import re
 from io import BytesIO
 from pathlib import Path
-from threading import Lock
-
-from langdetect import DetectorFactory, LangDetectException, detect_langs
 from pypdf import PdfReader
 
-DetectorFactory.seed = 0
-_language_lock = Lock()
+from utils.text_language import detect_text_language
 
 
 def read_pdf_metadata(source: bytes | Path) -> tuple[int | None, str | None]:
@@ -25,15 +21,9 @@ def read_pdf_metadata(source: bytes | Path) -> tuple[int | None, str | None]:
             sample.append((page.extract_text() or "")[:1800])
         except Exception:
             continue
-    text = "\n".join(sample)
-    if sum(char.isalpha() for char in text) >= 120:
-        try:
-            with _language_lock:
-                guesses = detect_langs(text)
-            if guesses and guesses[0].prob >= 0.90:
-                return total, guesses[0].lang
-        except LangDetectException:
-            pass
+    language = detect_text_language("\n".join(sample))
+    if language:
+        return total, language
 
     try:
         tag = str(reader.root_object.get("/Lang") or "").strip().replace("_", "-")

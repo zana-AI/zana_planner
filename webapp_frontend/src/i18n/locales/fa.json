@@ -423,6 +423,7 @@
     "changeDecks": "تغییر دسته‌ها",
     "chooseDeck": "انتخاب دسته",
     "watchMoment": "شنیدن در ویدئو · {{time}}",
+    "listenMoment": "شنیدن در پادکست · {{time}}",
     "rating": {
       "again": "دوباره",
       "againHint": "یادم نبود",
@@ -844,7 +845,13 @@
     "copyLink": "کپی پیوند قسمت",
     "transcript": "متن پادکست",
     "noTranscript": "ناشر برای این قسمت زیرنویس زمان‌دار منتشر نکرده.",
-    "captionsFailed": "زیرنویس ناشر بارگذاری نشد."
+    "captionsFailed": "زیرنویس ناشر بارگذاری نشد.",
+    "playFrom": "پخش از {{time}}",
+    "followPlayback": "دنبال کردن پخش",
+    "wordLookup": "معنی واژهٔ {{word}}",
+    "listenWord": "شنیدن تلفظ",
+    "translationUnavailable": "ترجمه در دسترس نیست.",
+    "pronunciationUnavailable": "تلفظ در این دستگاه در دسترس نیست."
   },
   "pdfReader": {
     "loadingPdf": "در حال بارگذاری پی‌دی‌اف…",

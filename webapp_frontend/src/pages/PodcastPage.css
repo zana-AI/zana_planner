@@ -51,32 +51,78 @@
   position: relative;
   max-height: min(52dvh, 500px);
   overflow: auto;
+  overscroll-behavior: contain;
   border-block-start: 1px solid var(--border);
 }
 
-.podcast-cues button {
-  width: 100%;
+.podcast-cue {
   display: grid;
-  grid-template-columns: minmax(46px, auto) 1fr;
+  grid-template-columns: 3.3rem minmax(0, 1fr);
+  align-items: start;
   gap: var(--sp-2);
+  padding: 2px var(--sp-2);
+  min-height: 44px;
+  border-block-end: 1px solid var(--border);
   color: var(--fg);
+  line-height: 1.6;
+}
+
+.podcast-cue > span {
+  padding-block: 9px;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.podcast-cue-time, .podcast-word {
   background: transparent;
   border: 0;
-  border-block-end: 1px solid var(--border);
-  min-height: 44px;
-  padding: var(--sp-2);
-  text-align: start;
+  padding: 0;
   font: inherit;
-  line-height: 1.6;
   cursor: pointer;
 }
 
-.podcast-cues button:hover, .podcast-cues [aria-current="true"] {
+.podcast-cue-time {
+  color: var(--accent);
+  border-radius: var(--r-8);
+  min-height: 44px;
+  font-size: var(--fs-12);
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+}
+
+.podcast-cue-time:disabled { opacity: .6; cursor: default; }
+.podcast-word { border-radius: 4px; padding-inline: 1px; color: inherit; max-width: 100%; overflow-wrap: anywhere; }
+.podcast-word:hover, .podcast-word:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+.podcast-word[data-saved="true"] { text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 3px; }
+.podcast-word[aria-pressed="true"], .podcast-cues [aria-current="true"] {
   background: var(--accent-soft);
 }
 
-.podcast-cues time {
-  color: var(--fg-muted);
-  font-size: var(--fs-12);
-  font-variant-numeric: tabular-nums;
+.podcast-word-card {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-block-end: var(--sp-2);
+  padding: var(--sp-2);
+  background: var(--accent-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--r-12);
 }
+
+.podcast-word-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.podcast-word-copy p { margin: 0; }
+.podcast-word-actions { display: flex; flex: none; gap: 4px; }
+.podcast-word-actions > button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--fg);
+  cursor: pointer;
+}
+.podcast-word-actions > button:disabled { opacity: .55; cursor: default; }
+.podcast-follow { margin-block-start: var(--sp-2); }

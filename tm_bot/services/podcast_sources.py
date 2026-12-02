@@ -148,6 +148,20 @@ def _text(value: str | None) -> str:
     return BeautifulSoup(value or "", "html.parser").get_text(" ", strip=True)
 
 
+def caption_language(*values: object) -> str | None:
+    for value in values:
+        if not isinstance(value, str):
+            continue
+        tag = value.strip().replace("_", "-")
+        if (
+            len(tag) <= 35
+            and re.fullmatch(r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*", tag)
+            and tag.lower().split("-", 1)[0] not in {"und", "mul", "zxx"}
+        ):
+            return tag
+    return None
+
+
 def _read_episode(feed_url: str, episode_guid: str | None, episode_key: str | None) -> dict:
     feed_url, payload = _read_public_url(feed_url, 8_000_000)
     parser = etree.XMLParser(resolve_entities=False, no_network=True, load_dtd=False)
@@ -170,13 +184,14 @@ def _read_episode(feed_url: str, episode_guid: str | None, episode_key: str | No
         key = hashlib.sha256(guid.encode()).hexdigest()[:24]
         if (episode_guid and guid != episode_guid) or (episode_key and key != episode_key):
             continue
-        subtitle_urls = [
-            public_https_url(node.get("url", ""), feed_url)
+        subtitle_tracks = (
+            (public_https_url(node.get("url", ""), feed_url), caption_language(node.get("language")))
             for node in item if node.tag in _TRANSCRIPT_TAGS and (
                 node.get("type", "").lower() in ("text/vtt", "application/x-subrip")
                 or urlsplit(node.get("url", "")).path.lower().endswith((".vtt", ".srt"))
             )
-        ]
+        )
+        transcript_url, transcript_language = next((track for track in subtitle_tracks if track[0]), (None, None))
         seconds = _duration(item.findtext(f"{_ITUNES_NS}duration"))
         return {
             "title": _text(item.findtext("title"))[:200] or show_title[:200] or "Podcast",
@@ -185,7 +200,7 @@ def _read_episode(feed_url: str, episode_guid: str | None, episode_key: str | No
             "canonical_url": f"{canonicalize_url(feed_url)}#episode={key}",
             "metadata": {
                 "channel": show_title[:200], "language": language, "audio_url": audio_url,
-                "transcript_url": next((track for track in subtitle_urls if track), None),
+                "transcript_url": transcript_url, "transcript_language": transcript_language,
                 "episode_url": public_https_url(item.findtext("link") or "", feed_url),
             },
         }

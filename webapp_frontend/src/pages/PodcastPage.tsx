@@ -1,25 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft, ExternalLink, Link2 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { apiClient } from '../api/client';
-import type { PodcastOpenResponse, TranscriptCue } from '../types';
+import type { PodcastOpenResponse, PodcastTranscriptResponse } from '../types';
+import { PodcastTranscript } from './PodcastTranscript';
 import './PodcastPage.css';
-
-function formatTime(seconds: number) {
-  const whole = Math.floor(seconds);
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
-}
 
 export function PodcastPage({ contentId, clubId }: { contentId: string; clubId?: string }) {
   const { t } = useTranslation();
+  const [params] = useSearchParams();
+  const offset = Number(params.get('start')?.trim() || NaN);
+  const start = Number.isFinite(offset) && offset >= 0 ? offset : undefined;
   const audio = useRef<HTMLAudioElement>(null);
-  const transcript = useRef<HTMLDivElement>(null);
+  // Opening a flashcard's source should only move the listening bookmark after playback starts.
+  const rememberPosition = useRef(start === undefined);
   const checkpoint = useRef(0);
   const savedPosition = useRef(0);
   const pendingWrite = useRef(Promise.resolve());
   const [item, setItem] = useState<PodcastOpenResponse>();
-  const [cues, setCues] = useState<TranscriptCue[]>();
+  const [captions, setCaptions] = useState<PodcastTranscriptResponse>();
+  const [canSeek, setCanSeek] = useState(false);
   const [activeCue, setActiveCue] = useState(-1);
   const [openFailed, setOpenFailed] = useState(!contentId);
   const [playFailed, setPlayFailed] = useState(false);
@@ -27,6 +28,7 @@ export function PodcastPage({ contentId, clubId }: { contentId: string; clubId?:
   const [saveFailed, setSaveFailed] = useState(false);
   const [shareStatus, setShareStatus] = useState('');
   const [loadAttempt, setLoadAttempt] = useState(0);
+  const cues = captions?.cues;
 
   useEffect(() => {
     if (!contentId) return;
@@ -46,23 +48,14 @@ export function PodcastPage({ contentId, clubId }: { contentId: string; clubId?:
     if (!item?.has_transcript) return;
     let active = true;
     apiClient.getPodcastTranscript(contentId, clubId)
-      .then(({ cues: rows }) => { if (active) setCues(rows); })
+      .then((response) => { if (active) setCaptions(response); })
       .catch(() => { if (active) setCaptionsFailed(true); });
     return () => { active = false; };
   }, [clubId, contentId, item]);
 
-  useEffect(() => {
-    const list = transcript.current;
-    const line = list?.querySelector<HTMLElement>('[aria-current="true"]');
-    if (!list || !line || line.offsetParent !== list) return;
-    if (line.offsetTop < list.scrollTop || line.offsetTop + line.offsetHeight > list.scrollTop + list.clientHeight) {
-      list.scrollTop = Math.max(0, line.offsetTop - list.clientHeight / 3);
-    }
-  }, [activeCue]);
-
   const savePosition = (interval = 0.5, media = audio.current) => {
     const position = media?.currentTime;
-    if (position === undefined || !Number.isFinite(position) || Math.abs(position - checkpoint.current) < interval) return;
+    if (!rememberPosition.current || position === undefined || !Number.isFinite(position) || Math.abs(position - checkpoint.current) < interval) return;
     checkpoint.current = position;
     pendingWrite.current = pendingWrite.current.then(async () => {
       try {
@@ -121,8 +114,11 @@ export function PodcastPage({ contentId, clubId }: { contentId: string; clubId?:
                 preload="metadata"
                 src={item.audio_url}
                 onLoadedMetadata={({ currentTarget: media }) => {
-                  if (media.duration > checkpoint.current + 1) media.currentTime = checkpoint.current;
+                  setCanSeek(true);
+                  if (start !== undefined) media.currentTime = Math.min(start, media.duration);
+                  else if (media.duration > checkpoint.current + 1) media.currentTime = checkpoint.current;
                 }}
+                onPlay={() => { rememberPosition.current = true; }}
                 onTimeUpdate={({ currentTarget: media }) => {
                   setActiveCue(cues?.findIndex((cue) => cue.start <= media.currentTime && media.currentTime < cue.end) ?? -1);
                   if (!media.paused && !media.seeking) savePosition(12);
@@ -130,7 +126,7 @@ export function PodcastPage({ contentId, clubId }: { contentId: string; clubId?:
                 onPause={() => savePosition()}
                 onSeeked={() => savePosition()}
                 onEnded={() => savePosition()}
-                onError={() => setPlayFailed(true)}
+                onError={() => { setPlayFailed(true); setCanSeek(false); }}
               />
             )}
             {(!item.audio_url || playFailed) && <p role="status">{t('podcast.sourceOnly')}</p>}
@@ -145,31 +141,16 @@ export function PodcastPage({ contentId, clubId }: { contentId: string; clubId?:
             </div>
             {shareStatus && <p role="status">{shareStatus}</p>}
           </section>
-          {item.audio_url && (
-            <details className="podcast-transcript" open>
-              <summary>{t('podcast.transcript')}</summary>
-              {!item.has_transcript || cues?.length === 0 || captionsFailed ? (
-                <p role="status">{t(captionsFailed ? 'podcast.captionsFailed' : 'podcast.noTranscript')}</p>
-              ) : !cues ? <p role="status">{t('common.loading')}</p> : (
-                <div ref={transcript} className="podcast-cues">
-                  {cues.map((cue, index) => (
-                    <button
-                      type="button"
-                      key={index}
-                      aria-current={index === activeCue ? 'true' : undefined}
-                      onClick={() => {
-                        if (!audio.current?.readyState) return;
-                        audio.current.currentTime = cue.start;
-                        setActiveCue(index);
-                      }}
-                    >
-                      <time dir="ltr">{formatTime(cue.start)}</time><span dir="auto">{cue.text}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </details>
-          )}
+          {item.audio_url && <PodcastTranscript contentId={contentId} clubId={clubId} cues={cues}
+            language={captions?.language} activeCue={activeCue} canSeek={canSeek} hasTranscript={item.has_transcript}
+            loadFailed={captionsFailed} onPause={() => audio.current?.pause()} onSeek={(index) => {
+              const media = audio.current;
+              if (!media?.readyState || !cues) return;
+              rememberPosition.current = true;
+              media.currentTime = cues[index].start;
+              setActiveCue(index);
+              void media.play().catch(() => undefined);
+            }} />}
         </>
       )}
     </main>
