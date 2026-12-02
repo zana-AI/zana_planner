@@ -59,7 +59,13 @@ async function openViewer(t, options = {}) {
       reports.push(route.request().postDataJSON().stats);
       return route.fulfill({json: {ok: true}});
     }
+    if (url.pathname.endsWith('/flashcards/lookup') && options.lookupWord) {
+      return route.fulfill({json: options.lookupWord(route.request().postDataJSON())});
+    }
     if (url.pathname.endsWith('/video-notes')) {
+      if (route.request().method() === 'POST' && options.saveWord) {
+        return route.fulfill({json: options.saveWord(route.request().postDataJSON())});
+      }
       return route.fulfill({json: {items: options.personalCards || []}});
     }
     if (options.club && url.pathname.endsWith('/club-video-words')) {
@@ -197,6 +203,7 @@ async function installPlayer(page) {
     window.testState = 2;
     window.seekCalls = [];
     window.playCalls = 0;
+    window.pauseCalls = 0;
     window.YT = {PlayerState: {PLAYING: 1, PAUSED: 2, ENDED: 0}, Player: function(id, config) {
       window.playerEvents = config.events;
       this.getCurrentTime = () => window.testTime;
@@ -204,6 +211,7 @@ async function installPlayer(page) {
       this.getDuration = () => 0; // metadata unavailable before playback
       this.seekTo = seconds => { window.seekCalls.push(seconds); };
       this.playVideo = () => { window.playCalls++; };
+      this.pauseVideo = () => { window.pauseCalls++; window.testState = 2; };
     }};
     window.onYouTubeIframeAPIReady();
     window.playerEvents.onReady();
@@ -380,6 +388,105 @@ test('landscape captions follow playback without covering YouTube and remember t
 });
 
 const watchTestTranscript = () => ({available:true, language:'en', cues:[{start:0, end:10, text:'A caption.'}]});
+
+test('live captions and transcript words share lookup, pronunciation and saving', async t => {
+  const {page} = await openViewer(t, {mobile: true, noNativeFullscreen: true, transcript: () => ({
+    available: true, language: 'fr', cues: [
+      {start:0, end:3, text:'Bonjour !'}, {start:3, end:9, text:'Bonjour !'}
+    ]
+  }), lookupWord: payload => {
+    assert.equal(payload.word, 'Bonjour');
+    assert.equal(payload.context, 'Bonjour !');
+    return {available:true, translation:'Hello'};
+  }, saveWord: payload => {
+    assert.equal(payload.fields.front, 'Bonjour');
+    assert.equal(payload.fields.back, 'Hello');
+    assert.equal(payload.fields.source_start, 3);
+    return {_created: true};
+  }});
+  await installPlayer(page);
+  await page.evaluate(() => {
+    window.testState = 1;
+    Object.defineProperty(window, 'speechSynthesis', {value: {
+      cancel() {}, speak(utterance) { window.spoken = [utterance.text, utterance.lang]; }
+    }});
+    window.SpeechSynthesisUtterance = function(text) { this.text = text; };
+  });
+  const word = page.locator('#watchCaptionLine').getByRole('button', {name:'Bonjour', exact:true});
+  await page.clock.runFor(250);
+  await expect(word).toBeVisible();
+  await page.locator('#watchFullscreen').click();
+  await page.locator('#watchTranscriptToggle').click();
+  await expect(page.locator('#transcript')).toBeHidden();
+  await page.evaluate(() => { window.testTime = 4; });
+  await page.clock.runFor(250);
+  await word.click();
+  assert.equal(await page.evaluate(() => window.pauseCalls), 1);
+  await expect(page.locator('#wordTranslation')).toHaveText('Hello');
+  await page.getByRole('button', {name:'Listen', exact:true}).click();
+  assert.deepEqual(await page.evaluate(() => window.spoken), ['Bonjour', 'fr-FR']);
+  await page.getByRole('button', {name:'Save card'}).click();
+  await expect(page.locator('#wordStatus')).toHaveText('Saved');
+  await page.locator('#watchTranscriptToggle').click();
+  const transcriptWord = page.locator('#transcriptList').getByRole('button', {name:'Bonjour', exact:true}).last();
+  await transcriptWord.focus();
+  await expect(page.locator('#wordTools')).toBeHidden();
+  await transcriptWord.press('Enter');
+  await expect(page.locator('#wordTranslation')).toHaveText('Hello');
+  assert.equal(await page.evaluate(() => window.pauseCalls), 2);
+});
+
+test('expanded mode keeps the full transcript scrollable beside or below the video', async t => {
+  const {page} = await openViewer(t, {mobile: true, noNativeFullscreen: true, transcript: () => ({
+    available: true, language: 'en',
+    cues: Array.from({length: 80}, (_, index) => ({start:index * 3, end:index * 3 + 3, text:`Caption ${index + 1}.`}))
+  })});
+  const panel = page.locator('#transcript');
+  const expand = page.locator('#watchFullscreen');
+  const toggle = page.locator('#watchTranscriptToggle');
+  const frame = page.locator('#yt');
+  const source = await frame.getAttribute('src');
+  await installPlayer(page);
+  await page.locator('#transcriptTitle').click();
+  await expect(panel).not.toHaveAttribute('open', '');
+  await expand.click();
+  await expect(panel).toBeVisible();
+  await expect(page.locator('.transcript-cue')).toHaveCount(80);
+  for (const viewport of [{width:390,height:844}, {width:844,height:390}]) {
+    await page.setViewportSize(viewport);
+    const video = await frame.boundingBox();
+    const bar = await page.locator('#watchCaptions').boundingBox();
+    const transcript = await panel.boundingBox();
+    assert.ok(Math.abs(bar.y - (video.y + video.height)) <= 2);
+    if (viewport.height > viewport.width) {
+      assert.ok(video.y < 24 && video.height <= video.width / (16 / 9) + 2);
+      assert.ok(transcript.y >= bar.y + bar.height && transcript.height > 300);
+    } else {
+      assert.ok(transcript.x >= video.x + video.width && transcript.height > 260);
+    }
+  }
+  const follow = page.getByRole('button', {name:'Follow playback'});
+  await panel.hover();
+  await page.mouse.wheel(0, 2800);
+  await expect(follow).toBeVisible();
+  await expect.poll(() => panel.evaluate(view => view.scrollTop)).toBeGreaterThan(500);
+  await page.evaluate(() => { window.testTime = 12; window.testState = 1; });
+  await page.clock.runFor(250);
+  await expect(page.locator('.transcript-cue.is-active')).toContainText('Caption 5.');
+  assert.ok(await panel.evaluate(view => view.scrollTop > 500));
+  await follow.click();
+  await expect(follow).toBeHidden();
+  assert.ok(await panel.evaluate(view => view.scrollTop < 200));
+  await page.locator('.transcript-jump').last().click();
+  assert.deepEqual(await page.evaluate(() => window.seekCalls), [237]);
+  await toggle.click();
+  await expect(page.locator('#watchTranscript')).toBeHidden();
+  await toggle.click();
+  await expect(panel).toBeVisible();
+  await expand.click();
+  await expect(panel).not.toHaveAttribute('open', '');
+  await expect(frame).toHaveAttribute('src', source);
+});
 
 test('expanded captions fit iPhone, iPad and Android when the browser denies fullscreen', async t => {
   for (const device of ['iPhone 13', 'iPad (gen 7)', 'Pixel 7']) {

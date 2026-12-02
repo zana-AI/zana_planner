@@ -67,10 +67,13 @@
     .video-status { margin: 0; padding: 6px 12px; text-align: center; color: #b6c1d5; font-size: 13px; }
     .watch-captions { display: flex; align-items: center; gap: 8px; padding: 5px 12px; border-top: 1px solid var(--app-border); background: #0c1527; }
     .watch-caption-line { flex: 1; height: 2.6em; min-width: 0; margin: 0; overflow-y: auto; overflow-wrap: anywhere; text-align: center; font-size: var(--transcript-font-size); line-height: 1.3; }
+    .watch-caption-line .transcript-word { padding: 0 1px; touch-action: manipulation; }
     .watch-caption-line.is-off { visibility: hidden; }
-    .watch-captions button { min-height: 44px; padding: 0 10px; border: 1px solid var(--app-border); border-radius: 8px; background: transparent; color: #edf3ff; font: inherit; font-size: 13px; cursor: pointer; }
-    .watch-captions button[aria-pressed="true"] { background: #1d3456; }
-    .watch-captions button#watchFullscreen { min-width: 44px; font-size: 20px; }
+    .watch-captions > button { min-height: 44px; padding: 0 10px; border: 1px solid var(--app-border); border-radius: 8px; background: transparent; color: #edf3ff; font: inherit; font-size: 13px; cursor: pointer; }
+    .watch-captions > button[aria-pressed="true"], .watch-captions #watchTranscriptToggle[aria-expanded="true"] { background: #1d3456; }
+    .watch-captions > #watchFullscreen { min-width: 44px; font-size: 20px; }
+    #watchTranscriptToggle { display: none; }
+    .is-expanded #watchTranscriptToggle { display: inline-block; }
     @media (orientation: landscape) {
       .watch-player .video-wrap { max-height: max(200px, calc(var(--watch-viewport-height) - 138px)); }
     }
@@ -113,6 +116,7 @@
     .transcript-settings input { width: min(180px, 38vw); accent-color: var(--app-accent); cursor: pointer; }
     .transcript-settings output { min-width: 34px; text-align: center; font-variant-numeric: tabular-nums; }
     .transcript-list { max-height: min(46vh, 420px); overflow: auto; overscroll-behavior: contain; overflow-anchor: none; border-top: 1px solid var(--app-border); }
+    .transcript-follow { align-self: center; display: block; min-height: 36px; margin: 6px auto 0; padding: 0 12px; border: 1px solid var(--app-border); border-radius: 8px; background: #1d3456; color: #edf3ff; font: inherit; font-size: 13px; cursor: pointer; }
     .transcript-status { padding: 0 14px 12px; color: rgba(237,243,255,.65); font-size: 13px; line-height: 1.5; }
     .transcript-retry { margin-inline-start: 8px; border: 0; background: transparent; color: var(--app-accent); font: inherit; text-decoration: underline; cursor: pointer; }
     .transcript-cue { display: grid; grid-template-columns: 44px 1fr; gap: 8px; width: 100%; padding: 6px 12px; border-bottom: 1px solid rgba(170,196,238,.08); background: transparent; color: rgba(237,243,255,.78); text-align: start; font: inherit; font-size: 13px; }
@@ -186,22 +190,48 @@
       overflow: auto;
     }
     body.watch-expanded { overflow: hidden; }
-    body.watch-expanded > :not(.watch-player) { visibility: hidden; }
-    .watch-player.is-expanded {
+    body.watch-expanded > :not(.watch-layout) { visibility: hidden; }
+    .watch-layout.is-expanded {
       position: fixed;
       inset: 0;
       height: var(--watch-viewport-height);
-      display: flex;
-      flex-direction: column;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      gap: 10px;
+      background: var(--app-bg);
       padding:
         var(--player-safe-top)
         var(--player-safe-right)
         var(--player-safe-bottom)
         var(--player-safe-left);
-      margin: 0;
       z-index: 10;
     }
-    .watch-player.is-expanded .video-wrap { flex: 1; min-height: 0; max-height: none; aspect-ratio: auto; }
+    .watch-layout.is-expanded .watch-player { display: flex; flex-direction: column; min-width: 0; min-height: 0; max-height: 100%; margin: 0; overflow: hidden; border-radius: 10px; }
+    .watch-layout.is-expanded .video-wrap { flex: 0 1 auto; min-height: 0; max-height: calc(var(--watch-viewport-height) * .46); }
+    .watch-layout.is-expanded .watch-captions { flex-shrink: 0; }
+    .watch-layout.is-expanded .watch-caption-line.is-off { display: none; }
+    .watch-layout.is-expanded .watch-reading, .watch-layout.is-expanded .transcript-wrap { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+    .watch-layout.is-expanded :is(#watchProgress, #watchSaveStatus, #videoSummary) { display: none; }
+    .watch-layout.is-expanded .word-tools { flex-shrink: 0; max-height: 40%; margin: 0 0 8px; overflow: auto; }
+    .watch-layout.is-expanded .transcript-wrap { flex: 1; margin: 0; }
+    .watch-layout.is-expanded .transcript { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; overflow-anchor: none; }
+    .watch-layout.is-expanded .transcript summary { position: sticky; inset-block-start: 0; z-index: 1; padding-inline-end: 112px; background: var(--app-panel); }
+    .watch-layout.is-expanded .transcript-header-actions { z-index: 2; }
+    .watch-layout.is-expanded .transcript-list { max-height: none; overflow: visible; }
+    .watch-layout.is-expanded .transcript-settings { flex-wrap: wrap; }
+    @media (orientation: landscape) {
+      .watch-layout.is-expanded { grid-template-columns: minmax(0, 1fr) clamp(170px, 30vw, 410px); grid-template-rows: minmax(0, 1fr); }
+      .watch-layout.is-expanded .watch-player { align-self: center; }
+      .watch-layout.is-expanded .video-wrap { max-height: none; }
+    }
+    @media (orientation: landscape) and (max-width: 900px) {
+      .watch-layout.is-expanded .word-tools { flex-direction: column; align-items: stretch; gap: 6px; }
+      .watch-layout.is-expanded .word-actions { justify-content: flex-end; }
+    }
+    .watch-layout.is-expanded.transcript-closed { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+    .watch-layout.is-expanded.transcript-closed .watch-player { align-self: center; }
+    .watch-layout.is-expanded.transcript-closed .transcript-wrap { display: none; }
+    .watch-layout.is-expanded.transcript-closed .word-tools { max-height: 30dvh; margin: 0; }
   </style>
 </head>
 <body>
@@ -212,53 +242,59 @@
   <aside id="watchAuthNotice" hidden style="margin:12px 14px;padding:12px 14px;border:1px solid #29405f;border-radius:12px;background:#101d35" role="status">
     <span id="watchAuthMessage"></span> <a id="watchSignIn" style="color:#55c5ff;font-weight:600"></a>
   </aside>
-  <div id="watchPlayer" class="watch-player">
-    <div class="video-wrap">
-      <iframe title="YouTube video player" id="yt" src="" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
-    </div>
-    <p id="videoStatus" class="video-status" role="status"></p>
-    <div id="watchCaptions" class="watch-captions" hidden>
-      <p id="watchCaptionLine" class="watch-caption-line" dir="auto"></p>
-      <button id="watchCaptionToggle" type="button" aria-pressed="true" aria-controls="watchCaptionLine"></button>
-      <button id="watchFullscreen" type="button" aria-controls="watchPlayer" aria-expanded="false">⛶</button>
-    </div>
-  </div>
-  <div id="watchProgress" class="progress-container" role="progressbar" aria-valuemin="0" aria-valuemax="100" hidden></div>
-  <p id="watchSaveStatus" role="status" hidden></p>
-  <div id="wordTools" class="word-tools" hidden>
-    <div class="word-body">
-      <div class="word-heading">
-        <span id="selectedWord" class="selected-word" dir="auto"></span>
-        <span id="wordContext" class="word-context"></span>
+  <div id="watchPlayer" class="watch-layout">
+    <div class="watch-player">
+      <div class="video-wrap">
+        <iframe title="YouTube video player" id="yt" src="" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
       </div>
-      <div id="wordTranslation" class="word-translation" dir="auto"></div>
-      <div id="wordStatus" class="word-status" role="status"></div>
-    </div>
-    <div class="word-actions">
-      <button id="listenWord" class="word-action" type="button">🔊</button>
-      <button id="saveWord" class="word-action" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg></button>
-      <button id="closeWord" class="word-action is-close" type="button">✕</button>
-    </div>
-  </div>
-  <details id="videoSummary" class="watch-summary" hidden>
-    <summary id="videoSummaryLabel"></summary>
-    <p id="videoSummaryText" role="status" dir="auto"></p>
-    <button id="videoSummaryRetry" class="transcript-retry" type="button" hidden></button>
-  </details>
-  <div class="transcript-wrap">
-    <details id="transcript" class="transcript" open hidden>
-      <summary id="transcriptTitle">Transcript</summary>
-      <div id="transcriptSettings" class="transcript-settings" hidden>
-        <label id="transcriptFontSizeLabel" for="transcriptFontSize"></label>
-        <input id="transcriptFontSize" type="range" min="12" max="28" step="1" value="15">
-        <output id="transcriptFontSizeValue" for="transcriptFontSize">15px</output>
+      <p id="videoStatus" class="video-status" role="status"></p>
+      <div id="watchCaptions" class="watch-captions" hidden>
+        <p id="watchCaptionLine" class="watch-caption-line" dir="auto"></p>
+        <button id="watchCaptionToggle" type="button" aria-pressed="true" aria-controls="watchCaptionLine"></button>
+        <button id="watchTranscriptToggle" type="button" aria-controls="watchTranscript" aria-expanded="true"></button>
+        <button id="watchFullscreen" type="button" aria-controls="watchPlayer" aria-expanded="false">⛶</button>
       </div>
-      <div id="transcriptStatus" class="transcript-status"><span id="transcriptMessage" role="status"></span><button id="transcriptRetry" class="transcript-retry" type="button" hidden></button></div>
-      <div id="transcriptList" class="transcript-list" hidden></div>
-    </details>
-    <div class="transcript-header-actions">
-      <button id="resumeWatched" class="transcript-resume" type="button" hidden></button>
-      <button id="transcriptSettingsToggle" class="transcript-settings-toggle" type="button" aria-controls="transcriptSettings" aria-expanded="false">⚙</button>
+    </div>
+    <div class="watch-reading">
+      <div id="watchProgress" class="progress-container" role="progressbar" aria-valuemin="0" aria-valuemax="100" hidden></div>
+      <p id="watchSaveStatus" role="status" hidden></p>
+      <div id="wordTools" class="word-tools" hidden>
+        <div class="word-body">
+          <div class="word-heading">
+            <span id="selectedWord" class="selected-word" dir="auto"></span>
+            <span id="wordContext" class="word-context"></span>
+          </div>
+          <div id="wordTranslation" class="word-translation" dir="auto"></div>
+          <div id="wordStatus" class="word-status" role="status"></div>
+        </div>
+        <div class="word-actions">
+          <button id="listenWord" class="word-action" type="button">🔊</button>
+          <button id="saveWord" class="word-action" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg></button>
+          <button id="closeWord" class="word-action is-close" type="button">✕</button>
+        </div>
+      </div>
+      <details id="videoSummary" class="watch-summary" hidden>
+        <summary id="videoSummaryLabel"></summary>
+        <p id="videoSummaryText" role="status" dir="auto"></p>
+        <button id="videoSummaryRetry" class="transcript-retry" type="button" hidden></button>
+      </details>
+      <div id="watchTranscript" class="transcript-wrap">
+        <details id="transcript" class="transcript" open hidden>
+          <summary id="transcriptTitle">Transcript</summary>
+          <div id="transcriptSettings" class="transcript-settings" hidden>
+            <label id="transcriptFontSizeLabel" for="transcriptFontSize"></label>
+            <input id="transcriptFontSize" type="range" min="12" max="28" step="1" value="15">
+            <output id="transcriptFontSizeValue" for="transcriptFontSize">15px</output>
+          </div>
+          <div id="transcriptStatus" class="transcript-status"><span id="transcriptMessage" role="status"></span><button id="transcriptRetry" class="transcript-retry" type="button" hidden></button></div>
+          <div id="transcriptList" class="transcript-list" role="region" aria-labelledby="transcriptTitle" tabindex="0" hidden></div>
+        </details>
+        <div class="transcript-header-actions">
+          <button id="resumeWatched" class="transcript-resume" type="button" hidden></button>
+          <button id="transcriptSettingsToggle" class="transcript-settings-toggle" type="button" aria-controls="transcriptSettings" aria-expanded="false">⚙</button>
+        </div>
+        <button id="transcriptFollow" class="transcript-follow" type="button" hidden></button>
+      </div>
     </div>
   </div>
   <details id="clubActivity" class="club-activity" hidden>
@@ -307,6 +343,7 @@
     watched: 'بخش‌های دیده‌شده', transcript: 'زیرنویس', transcriptFontSize: 'اندازهٔ متن زیرنویس',
     transcriptSettings: 'تنظیمات زیرنویس', resumeWatched: 'رفتن به آخرین بخش دیده‌شده',
     watchCaptions: 'زیرنویس زانا', watchFullscreen: 'تمام‌صفحه با زیرنویس زانا', exitFullscreen: 'خروج از تمام‌صفحه',
+    fullTranscript: 'متن کامل', followPlayback: 'دنبال کردن پخش',
     fetchingSubtitles: 'در حال دریافت زیرنویس…',
     noSubtitles: 'برای این ویدیو زیرنویسی پیدا نشد. بدون زیرنویس هم می‌تونی تماشاش کنی.',
     subtitlesFailed: 'زیرنویس باز نشد. می‌تونی دوباره امتحان کنی یا فعلاً بدون زیرنویس ببینی.',
@@ -327,6 +364,7 @@
     watched: 'Watched sections', transcript: 'Transcript', transcriptFontSize: 'Transcript text size',
     transcriptSettings: 'Transcript settings', resumeWatched: 'Jump to furthest watched point',
     watchCaptions: 'Xaana captions', watchFullscreen: 'Full screen with Xaana captions', exitFullscreen: 'Exit full screen',
+    fullTranscript: 'Transcript', followPlayback: 'Follow playback',
     fetchingSubtitles: 'Fetching subtitles…',
     noSubtitles: 'Subtitles aren’t available for this video. You can still watch it.',
     subtitlesFailed: 'Subtitles couldn’t be loaded. You can still watch the video.',
@@ -354,19 +392,24 @@
   document.getElementById('videoStatus').textContent = copy.connecting;
   document.getElementById('watchProgress').setAttribute('aria-label', copy.watched);
   document.getElementById('transcriptTitle').textContent = copy.transcript;
+  var transcriptPanel = document.getElementById('transcript');
+  var transcriptList = document.getElementById('transcriptList');
   var transcriptSettingsToggle = document.getElementById('transcriptSettingsToggle');
   var transcriptSettings = document.getElementById('transcriptSettings');
   transcriptSettingsToggle.setAttribute('aria-label', copy.transcriptSettings);
   transcriptSettingsToggle.title = copy.transcriptSettings;
   transcriptSettingsToggle.addEventListener('click', function() {
-    if (!document.getElementById('transcript').open) document.getElementById('transcript').open = true;
+    if (!transcriptPanel.open) transcriptPanel.open = true;
     transcriptSettings.hidden = !transcriptSettings.hidden;
     transcriptSettingsToggle.setAttribute('aria-expanded', String(!transcriptSettings.hidden));
   });
-  document.getElementById('transcript').addEventListener('toggle', function() {
-    if (this.open) return;
-    transcriptSettings.hidden = true;
-    transcriptSettingsToggle.setAttribute('aria-expanded', 'false');
+  transcriptPanel.addEventListener('toggle', function() {
+    syncTranscriptControls();
+    if (this.open) scrollToActiveTranscriptCue();
+    else {
+      transcriptSettings.hidden = true;
+      transcriptSettingsToggle.setAttribute('aria-expanded', 'false');
+    }
   });
   var transcriptFontSizeInput = document.getElementById('transcriptFontSize');
   var transcriptFontSizeValue = document.getElementById('transcriptFontSizeValue');
@@ -397,7 +440,6 @@
   // Folded fronts of words already saved from this video, for underlines.
   var savedKeys = Object.create(null);
   var lookupPending = Object.create(null);
-  var lookupTimer = null;
   var lookupRequestId = 0;
   var userToken = params.get('ut') || '';
   var promiseId = params.get('pid') || '';
@@ -417,6 +459,7 @@
   // what is new since the last one — that is what makes reporting often safe.
   var unsentSegments = [];
   var captionLine = document.getElementById('watchCaptionLine');
+  var captionCue = null;
   var captionToggle = document.getElementById('watchCaptionToggle');
   var captionPreference = 'xaana-watch-captions';
   captionToggle.textContent = copy.watchCaptions;
@@ -432,17 +475,44 @@
   });
   var watchPlayer = document.getElementById('watchPlayer');
   var watchFullscreen = document.getElementById('watchFullscreen');
+  var watchTranscriptToggle = document.getElementById('watchTranscriptToggle');
+  var transcriptFollow = document.getElementById('transcriptFollow');
+  var transcriptFollowing = true;
   var watchExpanded = false;
+  var inlineTranscriptOpen = transcriptPanel.open;
   var watchHasNativeFullscreen = false;
   var telegramOwnFullscreen = false;
+  watchTranscriptToggle.textContent = copy.fullTranscript;
+  transcriptFollow.textContent = copy.followPlayback;
+  watchTranscriptToggle.addEventListener('click', function() { transcriptPanel.open = !transcriptPanel.open; });
+  transcriptFollow.addEventListener('click', function() {
+    setTranscriptFollowing(true);
+    scrollToActiveTranscriptCue();
+    transcriptViewport().focus({preventScroll: true});
+  });
+  function syncTranscriptControls() {
+    if (watchExpanded && !transcriptPanel.open && transcriptPanel.contains(document.activeElement)) {
+      watchTranscriptToggle.focus({preventScroll: true});
+    }
+    watchPlayer.classList.toggle('transcript-closed', !transcriptPanel.open);
+    watchTranscriptToggle.setAttribute('aria-expanded', String(transcriptPanel.open));
+    transcriptFollow.hidden = transcriptFollowing || !transcriptPanel.open;
+  }
   function setWatchExpanded(expanded) {
+    var changed = watchExpanded !== expanded;
+    if (changed && expanded) inlineTranscriptOpen = transcriptPanel.open;
+    if (changed) transcriptPanel.open = expanded || inlineTranscriptOpen;
     watchExpanded = expanded;
     watchPlayer.classList.toggle('is-expanded', expanded);
     document.body.classList.toggle('watch-expanded', expanded);
+    transcriptPanel.tabIndex = expanded ? 0 : -1;
+    transcriptList.tabIndex = expanded ? -1 : 0;
     watchFullscreen.setAttribute('aria-expanded', String(expanded));
     watchFullscreen.textContent = expanded ? '×' : '⛶';
     watchFullscreen.title = expanded ? copy.exitFullscreen : copy.watchFullscreen;
     watchFullscreen.setAttribute('aria-label', watchFullscreen.title);
+    syncTranscriptControls();
+    if (changed) scrollToActiveTranscriptCue();
   }
   setWatchExpanded(false);
   watchFullscreen.addEventListener('click', function() {
@@ -556,7 +626,7 @@
     return request;
   }
 
-  function showWordTools(word, cue, wordButton, immediate) {
+  function showWordTools(word, cue, wordButton) {
     var clean = (word || '').trim();
     if (!clean || clean.length < 2) return;
     if (selectedWordButton && selectedWordButton !== wordButton) selectedWordButton.classList.remove('is-selected');
@@ -572,12 +642,7 @@
     document.getElementById('saveWord').disabled = true;
     setWordStatus('');
     tools.hidden = false;
-    if (!immediate) {
-      if (lookupTimer) clearTimeout(lookupTimer);
-      lookupTimer = setTimeout(function() { fetchWordTranslation(clean); }, 320);
-    } else {
-      fetchWordTranslation(clean);
-    }
+    fetchWordTranslation(clean);
   }
 
   function fetchWordTranslation(word) {
@@ -611,12 +676,10 @@
         button.className = 'transcript-word';
         button.textContent = part;
         button.title = uiLanguage === 'fa' ? 'ترجمه و ذخیره کارت' : 'Translate and save card';
-        // No hover trigger: passing the mouse over a line must not open the
-        // card and fire a translation for every word it crosses.
-        button.addEventListener('focus', function() { showWordTools(part, cue, button, true); });
         button.addEventListener('click', function(event) {
           event.stopPropagation();
-          showWordTools(part, cue, button, true);
+          if (player && typeof player.pauseVideo === 'function') player.pauseVideo();
+          showWordTools(part, cue, button);
         });
         if (savedKeys[foldAccents(part)]) button.classList.add('is-saved');
         target.appendChild(button);
@@ -739,9 +802,42 @@
     });
   }
 
+  function transcriptViewport() {
+    return watchExpanded ? transcriptPanel : transcriptList;
+  }
+
+  function setTranscriptFollowing(following) {
+    transcriptFollowing = following;
+    transcriptFollow.hidden = following || !transcriptPanel.open;
+  }
+
+  function pauseTranscriptFollow(event) {
+    var view = transcriptViewport();
+    if (event.currentTarget === view && view.scrollHeight > view.clientHeight) setTranscriptFollowing(false);
+  }
+
+  [transcriptPanel, transcriptList].forEach(function(view) {
+    view.addEventListener('wheel', pauseTranscriptFollow, {passive: true});
+    view.addEventListener('touchmove', pauseTranscriptFollow, {passive: true});
+    view.addEventListener('pointerdown', function(event) {
+      if (event.target === view && event.pointerType === 'mouse') pauseTranscriptFollow(event);
+    });
+    view.addEventListener('keydown', function(event) {
+      if (event.target === view && ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' '].includes(event.key)) {
+        pauseTranscriptFollow(event);
+      }
+    });
+  });
+
+  function scrollToActiveTranscriptCue() {
+    if (transcriptFollowing && transcriptPanel.open && activeCueIndex >= 0) {
+      scrollCueWithinTranscript(cueButtons[activeCueIndex], 'auto');
+    }
+  }
+
   function scrollCueWithinTranscript(button, behavior) {
-    var list = document.getElementById('transcriptList');
-    if (!list || !button) return;
+    var list = transcriptViewport();
+    if (!button) return;
     // scrollIntoView() may also scroll the document, which moves the player
     // off-screen as captions advance. Move only the transcript's own viewport.
     var listRect = list.getBoundingClientRect();
@@ -766,9 +862,7 @@
     if (previous) previous.classList.remove('is-active');
     if (button) {
       button.classList.add('is-active');
-      // Only chase the line when the panel is open, or we fight the user's scroll.
-      var panel = document.getElementById('transcript');
-      if (panel && panel.open) {
+      if (transcriptFollowing && transcriptPanel.open) {
         scrollCueWithinTranscript(button, 'smooth');
       }
     }
@@ -815,11 +909,13 @@
 
   function updateCaptionLine(index, seconds) {
     var cue = cues[index];
-    var text = cue && (!cue.end || seconds < cue.end) ? cue.text : '';
-    if (captionLine.textContent !== text) {
-      captionLine.textContent = text;
-      captionLine.scrollTop = 0;
-    }
+    var active = cue && (!cue.end || seconds < cue.end) ? cue : null;
+    // Keep a focused word in place while someone navigates the live caption.
+    if (active === captionCue || captionLine.contains(document.activeElement)) return;
+    captionCue = active;
+    if (active) renderInteractiveText(captionLine, active.text, active);
+    else captionLine.textContent = '';
+    captionLine.scrollTop = 0;
   }
 
   function startFollowing() {
@@ -917,13 +1013,11 @@
           return;
         }
         sourceLanguage = (data.language || 'fr').toLowerCase().split('-', 1)[0];
-        var panel = document.getElementById('transcript');
-        var list = document.getElementById('transcriptList');
         var title = document.getElementById('transcriptTitle');
         title.textContent = (uiLanguage === 'fa' ? 'زیرنویس' : 'Transcript') + (data.source === 'automatic' ? (uiLanguage === 'fa' ? ' · خودکار' : ' · automatic') : '');
         document.getElementById('transcriptStatus').hidden = true;
-        list.hidden = false;
-        list.innerHTML = '';
+        transcriptList.hidden = false;
+        transcriptList.innerHTML = '';
         cues = data.cues.map(function(cue) {
           return {start: Number(cue.start) || 0, end: Number(cue.end) || 0, text: (cue.text || '').trim()};
         });
@@ -934,6 +1028,7 @@
         document.getElementById('watchCaptions').hidden = false;
         function jumpToCue(index) {
           if (player && typeof player.seekTo === 'function') { player.seekTo(cues[index].start, true); player.playVideo(); }
+          setTranscriptFollowing(true);
           setActiveCue(index);
           updateCaptionLine(index, cues[index].start);
         }
@@ -966,15 +1061,9 @@
             event.stopPropagation();
             jumpToCue(firstIndex);
           });
-          list.appendChild(row);
+          transcriptList.appendChild(row);
         });
-        panel.hidden = false;
-        // Opening the panel should land on the line being spoken, not at 0:00.
-        panel.addEventListener('toggle', function() {
-          if (!panel.open) return;
-          var active = cueButtons[activeCueIndex];
-          if (active) scrollCueWithinTranscript(active, 'auto');
-        });
+        transcriptPanel.hidden = false;
         // Show the linked line immediately, before playback reports a position.
         if (startAt > 0) {
           var firstCue = initialCueIndex();
