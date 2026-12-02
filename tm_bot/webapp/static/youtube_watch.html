@@ -62,18 +62,21 @@
     /* Full-bleed: cancel the body's side padding. aspect-ratio (not padding-bottom %) because
        percentage padding is relative to the padded parent, which left the box wider than it is tall. */
     .watch-player { margin: 0 calc(-1 * var(--watch-pad-right)) 0 calc(-1 * var(--watch-pad-left)); background: #000; }
-    .video-wrap { position: relative; aspect-ratio: 16 / 9; overflow: hidden; }
+    .video-wrap { position: relative; width: 100%; aspect-ratio: 16 / 9; min-height: 200px; overflow: hidden; }
     .video-wrap iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0; }
     .video-status { margin: 0; padding: 6px 12px; text-align: center; color: #b6c1d5; font-size: 13px; }
-    .watch-captions { display: none; align-items: center; gap: 8px; padding: 5px 12px; border-top: 1px solid var(--app-border); background: #0c1527; }
+    .watch-captions { display: flex; align-items: center; gap: 8px; padding: 5px 12px; border-top: 1px solid var(--app-border); background: #0c1527; }
     .watch-caption-line { flex: 1; height: 2.6em; min-width: 0; margin: 0; overflow-y: auto; overflow-wrap: anywhere; text-align: center; font-size: var(--transcript-font-size); line-height: 1.3; }
     .watch-caption-line.is-off { visibility: hidden; }
     .watch-captions button { min-height: 44px; padding: 0 10px; border: 1px solid var(--app-border); border-radius: 8px; background: transparent; color: #edf3ff; font: inherit; font-size: 13px; cursor: pointer; }
     .watch-captions button[aria-pressed="true"] { background: #1d3456; }
     .watch-captions button#watchFullscreen { min-width: 44px; font-size: 20px; }
     @media (orientation: landscape) {
-      .watch-captions { display: flex; }
-      .watch-player .video-wrap { max-height: max(200px, calc(100dvh - 138px)); }
+      .watch-player .video-wrap { max-height: max(200px, calc(var(--watch-viewport-height) - 138px)); }
+    }
+    @media (max-width: 440px) and (orientation: portrait) {
+      .watch-captions { flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+      .watch-caption-line { flex: 0 0 100%; }
     }
     .progress-container {
       margin-top: 6px;
@@ -182,16 +185,15 @@
       max-height: 160px;
       overflow: auto;
     }
-    /* A separate row keeps the captions visible without covering the iframe. */
-    body.landscape {
-      min-height: var(--watch-viewport-height);
-      padding: 0;
-      background: #000;
-      overflow: hidden;
-    }
-    body.landscape .watch-player {
+    body.watch-expanded { overflow: hidden; }
+    body.watch-expanded > :not(.watch-player) { visibility: hidden; }
+    .watch-player.is-expanded {
       position: fixed;
-      inset:
+      inset: 0;
+      height: var(--watch-viewport-height);
+      display: flex;
+      flex-direction: column;
+      padding:
         var(--player-safe-top)
         var(--player-safe-right)
         var(--player-safe-bottom)
@@ -199,13 +201,7 @@
       margin: 0;
       z-index: 10;
     }
-    body.landscape .watch-player, .watch-player:fullscreen { display: flex; flex-direction: column; }
-    body.landscape .video-wrap, .watch-player:fullscreen .video-wrap { flex: 1; min-height: 0; max-height: none; aspect-ratio: auto; }
-    .watch-player:fullscreen .watch-captions { display: flex; }
-    body.landscape #watchFullscreen { display: none; }
-    body.landscape .watch-header,
-    body.landscape .progress-container,
-    body.landscape .debug { display: none; }
+    .watch-player.is-expanded .video-wrap { flex: 1; min-height: 0; max-height: none; aspect-ratio: auto; }
   </style>
 </head>
 <body>
@@ -224,7 +220,7 @@
     <div id="watchCaptions" class="watch-captions" hidden>
       <p id="watchCaptionLine" class="watch-caption-line" dir="auto"></p>
       <button id="watchCaptionToggle" type="button" aria-pressed="true" aria-controls="watchCaptionLine"></button>
-      <button id="watchFullscreen" type="button" hidden>⛶</button>
+      <button id="watchFullscreen" type="button" aria-controls="watchPlayer" aria-expanded="false">⛶</button>
     </div>
   </div>
   <div id="watchProgress" class="progress-container" role="progressbar" aria-valuemin="0" aria-valuemax="100" hidden></div>
@@ -420,7 +416,6 @@
   // segments and time logged to the promise), so each report carries only
   // what is new since the last one — that is what makes reporting often safe.
   var unsentSegments = [];
-  var immersiveLandscape = false;
   var captionLine = document.getElementById('watchCaptionLine');
   var captionToggle = document.getElementById('watchCaptionToggle');
   var captionPreference = 'xaana-watch-captions';
@@ -437,20 +432,26 @@
   });
   var watchPlayer = document.getElementById('watchPlayer');
   var watchFullscreen = document.getElementById('watchFullscreen');
-  if (document.fullscreenEnabled && watchPlayer.requestFullscreen) {
-    function updateFullscreenLabel() {
-      var label = document.fullscreenElement === watchPlayer ? copy.exitFullscreen : copy.watchFullscreen;
-      watchFullscreen.title = label;
-      watchFullscreen.setAttribute('aria-label', label);
-    }
-    updateFullscreenLabel();
-    watchFullscreen.hidden = false;
-    watchFullscreen.addEventListener('click', function() {
-      var change = document.fullscreenElement === watchPlayer ? document.exitFullscreen() : watchPlayer.requestFullscreen();
-      change.catch(function() { /* The browser may deny a fullscreen request. */ });
-    });
-    document.addEventListener('fullscreenchange', updateFullscreenLabel);
+  var watchExpanded = false;
+  var watchHasNativeFullscreen = false;
+  var telegramOwnFullscreen = false;
+  function setWatchExpanded(expanded) {
+    watchExpanded = expanded;
+    watchPlayer.classList.toggle('is-expanded', expanded);
+    document.body.classList.toggle('watch-expanded', expanded);
+    watchFullscreen.setAttribute('aria-expanded', String(expanded));
+    watchFullscreen.textContent = expanded ? '×' : '⛶';
+    watchFullscreen.title = expanded ? copy.exitFullscreen : copy.watchFullscreen;
+    watchFullscreen.setAttribute('aria-label', watchFullscreen.title);
   }
+  setWatchExpanded(false);
+  watchFullscreen.addEventListener('click', function() {
+    if (watchExpanded) closeWatchFullscreen();
+    else openWatchFullscreen();
+  });
+  document.addEventListener('keydown', function(event) {
+    if (event.key === 'Escape' && watchExpanded && !watchFullscreenElement()) closeWatchFullscreen();
+  });
   var videoDuration = 0;
   var cues = [];
   var activeCueIndex = -1;
@@ -985,18 +986,6 @@
       .catch(function() { showTranscriptStatus(copy.subtitlesFailed, true); });
   }
 
-  // Detect mobile (Android/iOS) vs desktop — only mobile gets landscape/fullscreen handling.
-  var isMobileDevice = (function() {
-    try {
-      if (window.Telegram && window.Telegram.WebApp) {
-        var p = (window.Telegram.WebApp.platform || '').toLowerCase();
-        if (p === 'android' || p === 'ios' || p === 'android_x' || p === 'ios_x') return true;
-        if (p) return false; // any other known platform is desktop/web
-      }
-    } catch (e) {}
-    return /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
-  }());
-
   function dlog(msg) {
     if (!debug) return;
     var line = new Date().toISOString().slice(11, 19) + " " + msg;
@@ -1044,115 +1033,77 @@
     try {
       if (!window.Telegram || !window.Telegram.WebApp || typeof window.Telegram.WebApp.onEvent !== "function") return;
       var webApp = window.Telegram.WebApp;
-      ["viewportChanged", "safeAreaChanged", "contentSafeAreaChanged", "fullscreenChanged"].forEach(function(eventName) {
-        webApp.onEvent(eventName, function() {
-          syncTelegramLayoutVars();
-          if (eventName === "fullscreenChanged") setTimeout(updateOrientationMode, 0);
-        });
+      ["viewportChanged", "safeAreaChanged", "contentSafeAreaChanged"].forEach(function(eventName) {
+        webApp.onEvent(eventName, syncTelegramLayoutVars);
       });
+      webApp.onEvent('fullscreenChanged', function() {
+        syncTelegramLayoutVars();
+        if (!telegramOwnFullscreen) return;
+        if (!webApp.isFullscreen) {
+          telegramOwnFullscreen = false;
+          setWatchExpanded(false);
+        } else if (!watchExpanded) {
+          closeWatchFullscreen();
+        }
+      });
+      webApp.onEvent('fullscreenFailed', function() { telegramOwnFullscreen = false; });
     } catch (e) {
       dlog("layout event install failed: " + e);
     }
   }
 
-  function requestTelegramFullscreen() {
+  function watchFullscreenElement() {
+    return document.fullscreenElement || document.webkitFullscreenElement;
+  }
+
+  function runFullscreenMethod(target, method) {
+    if (typeof method !== 'function') return;
     try {
-      if (window.Telegram && window.Telegram.WebApp && typeof window.Telegram.WebApp.requestFullscreen === "function") {
-        window.Telegram.WebApp.requestFullscreen();
-        dlog("fullscreen: requested via Telegram");
-        return true;
+      var result = method.call(target);
+      if (result && typeof result.catch === 'function') result.catch(function(error) { dlog('fullscreen: ' + error); });
+    } catch (e) {
+      dlog('fullscreen: ' + e);
+    }
+  }
+
+  function openWatchFullscreen() {
+    setWatchExpanded(true);
+    var webApp = window.Telegram && window.Telegram.WebApp;
+    if (webApp && webApp.initData) {
+      if (!webApp.isFullscreen && !telegramOwnFullscreen && typeof webApp.isVersionAtLeast === 'function'
+          && webApp.isVersionAtLeast('8.0') && typeof webApp.requestFullscreen === 'function') {
+        telegramOwnFullscreen = true;
+        try { webApp.requestFullscreen(); } catch (_) { telegramOwnFullscreen = false; }
       }
-    } catch (e) {
-      dlog("fullscreen: telegram request failed: " + e);
+      return;
     }
-    return false;
+    runFullscreenMethod(watchPlayer, watchPlayer.requestFullscreen || watchPlayer.webkitRequestFullscreen);
   }
 
-  function exitTelegramFullscreen() {
-    try {
-      if (window.Telegram && window.Telegram.WebApp && typeof window.Telegram.WebApp.exitFullscreen === "function") {
-        window.Telegram.WebApp.exitFullscreen();
-        dlog("fullscreen: exited via Telegram");
-        return true;
-      }
-    } catch (e) {
-      dlog("fullscreen: telegram exit failed: " + e);
+  function closeWatchFullscreen() {
+    setWatchExpanded(false);
+    var webApp = window.Telegram && window.Telegram.WebApp;
+    if (telegramOwnFullscreen && webApp && webApp.isFullscreen) {
+      telegramOwnFullscreen = false;
+      runFullscreenMethod(webApp, webApp.exitFullscreen);
     }
-    return false;
-  }
-
-  function requestBrowserFullscreen() {
-    var root = document.documentElement;
-    var fn = root.requestFullscreen || root.webkitRequestFullscreen || root.msRequestFullscreen;
-    if (!fn) return false;
-    try {
-      fn.call(root);
-      dlog("fullscreen: requested via browser api");
-      return true;
-    } catch (e) {
-      dlog("fullscreen: browser request failed: " + e);
-      return false;
+    if (watchFullscreenElement() === watchPlayer) {
+      runFullscreenMethod(document, document.exitFullscreen || document.webkitExitFullscreen);
     }
   }
 
-  function exitBrowserFullscreen() {
-    var fn = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
-    if (!fn) return false;
-    if (!(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement)) {
-      return false;
+  function syncBrowserFullscreen() {
+    var element = watchFullscreenElement();
+    if (element === watchPlayer) watchHasNativeFullscreen = true;
+    if (!element && watchHasNativeFullscreen) {
+      watchHasNativeFullscreen = false;
+      setWatchExpanded(false);
     }
-    try {
-      fn.call(document);
-      dlog("fullscreen: exited via browser api");
-      return true;
-    } catch (e) {
-      dlog("fullscreen: browser exit failed: " + e);
-      return false;
-    }
-  }
-
-  function isLandscape() {
-    try {
-      if (window.matchMedia && window.matchMedia("(orientation: landscape)").matches) return true;
-    } catch (e) {}
-    return window.innerWidth > window.innerHeight;
-  }
-
-  function updateOrientationMode() {
     syncTelegramLayoutVars();
-    // Only apply immersive landscape mode on mobile devices. On desktop the
-    // fixed-position overlay covers the window's resize handles and freezes them.
-    if (!isMobileDevice) return;
-    var landscape = isLandscape();
-    if (landscape === immersiveLandscape) return;
-    immersiveLandscape = landscape;
-    if (landscape) {
-      document.body.classList.add("landscape");
-      if (!requestTelegramFullscreen()) {
-        requestBrowserFullscreen();
-      }
-      dlog("orientation: landscape immersive=on");
-    } else {
-      document.body.classList.remove("landscape");
-      if (!exitTelegramFullscreen()) {
-        exitBrowserFullscreen();
-      }
-      dlog("orientation: portrait immersive=off");
-    }
   }
 
   installTelegramLayoutSync();
-  window.addEventListener("orientationchange", function() {
-    setTimeout(function() {
-      syncTelegramLayoutVars();
-      updateOrientationMode();
-    }, 120);
-  });
-  window.addEventListener("resize", function() {
-    syncTelegramLayoutVars();
-    updateOrientationMode();
-  });
-  updateOrientationMode();
+  window.addEventListener('resize', syncTelegramLayoutVars);
 
   if (!videoId) {
     document.body.innerHTML = '<p>Missing video_id.</p>';
@@ -1799,7 +1750,6 @@
     window.Telegram.WebApp.expand();
     window.Telegram.WebApp.MainButton.hide();
     syncTelegramLayoutVars();
-    setTimeout(updateOrientationMode, 60);
   }
 
   if (!watchAuthScope()) showWatchSignIn();
@@ -1819,8 +1769,8 @@
   }, 15000);
 
   // Safe-area insets change when the frame enters or leaves full screen.
-  document.addEventListener('fullscreenchange', syncTelegramLayoutVars);
-  document.addEventListener('webkitfullscreenchange', syncTelegramLayoutVars);
+  document.addEventListener('fullscreenchange', syncBrowserFullscreen);
+  document.addEventListener('webkitfullscreenchange', syncBrowserFullscreen);
 })();
   </script>
 </body>
