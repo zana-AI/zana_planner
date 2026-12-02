@@ -434,8 +434,8 @@ async def get_youtube_transcript(
 ) -> Dict[str, Any]:
     """Return timestamped YouTube captions for a content item, if available."""
     repo = get_content_repo()
-    if not repo.get_user_content(str(user_id), content_id):
-        raise HTTPException(status_code=404, detail="User content not found")
+    if not repo.can_access_content(str(user_id), content_id):
+        raise HTTPException(status_code=404, detail="Content not found")
     content = repo.get_content_by_id(content_id) or {}
     if str(content.get("provider") or "").lower() != "youtube":
         return {"available": False, "cues": []}

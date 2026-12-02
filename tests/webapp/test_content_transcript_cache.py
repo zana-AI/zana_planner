@@ -1,5 +1,26 @@
 """Viewer reads cache and queues work without fetching inline."""
+from types import SimpleNamespace
+
 import pytest
+from fastapi import HTTPException
+
+
+@pytest.mark.asyncio
+async def test_captions_follow_watch_access_without_a_library_entry(monkeypatch):
+    from webapp.routers import content
+
+    cached = {"available": True, "cues": [{"start": 0, "end": 1, "text": "Cached"}]}
+    repo = SimpleNamespace(
+        can_access_content=lambda user_id, item: user_id == "7" and item == "video",
+        get_content_by_id=lambda _: {"provider": "youtube", "canonical_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"},
+    )
+    monkeypatch.setattr(content, "get_content_repo", lambda: repo)
+    monkeypatch.setattr(content, "_transcript_for_video", lambda *_args, **_kwargs: cached)
+
+    assert await content.get_youtube_transcript("video", 7) is cached
+    with pytest.raises(HTTPException) as denied:
+        await content.get_youtube_transcript("video", 8)
+    assert denied.value.status_code == 404
 
 
 def test_cache_hit_skips_queue(monkeypatch):
