@@ -20,21 +20,16 @@ async function openViewer(t, options = {}) {
   await page.clock.pauseAt(new Date('2026-09-24T12:00:01Z'));
   await page.addInitScript(options => {
     if (!options.guest && !options.freshBrowser) localStorage.setItem('telegram_auth_token', 'test-session');
-    if (options.noNativeFullscreen) {
-      Element.prototype.requestFullscreen = undefined;
-      Element.prototype.webkitRequestFullscreen = undefined;
-    }
     if (options.telegram) {
-      const callbacks = {};
-      window.Telegram = {WebApp: {initData: 'current-telegram-account', isFullscreen: false,
-        ready() {}, expand() {}, MainButton: {hide() {}}, onEvent(name, fn) { callbacks[name] = fn; },
-        isVersionAtLeast() { return !!options.telegramFullscreen; },
-        requestFullscreen() { this.isFullscreen = true; callbacks.fullscreenChanged(); },
-        exitFullscreen() { this.isFullscreen = false; callbacks.fullscreenChanged(); }
+      window.appFullscreenRequests = 0;
+      window.Telegram = {WebApp: {initData: 'current-telegram-account',
+        get viewportHeight() { return innerHeight; },
+        get contentSafeAreaInset() { return innerWidth > innerHeight ? {left:48,right:36} : {}; },
+        ready() {}, expand() {}, MainButton: {hide() {}}, onEvent() {},
+        requestFullscreen() { window.appFullscreenRequests++; }
       }};
     }
-  }, {guest: !!options.guest, telegram: !!options.telegram, telegramFullscreen: options.telegramFullscreen,
-    freshBrowser: !!options.freshBrowser, noNativeFullscreen: !!options.noNativeFullscreen});
+  }, {guest: !!options.guest, telegram: !!options.telegram, freshBrowser: !!options.freshBrowser});
   await page.route('**/*', async route => {
     const url = new URL(route.request().url());
     if (url.pathname === '/youtube-watch') return route.fulfill({contentType: 'text/html', body: html});
@@ -390,7 +385,7 @@ test('landscape captions follow playback without covering YouTube and remember t
 const watchTestTranscript = () => ({available:true, language:'en', cues:[{start:0, end:10, text:'A caption.'}]});
 
 test('live captions and transcript words share lookup, pronunciation and saving', async t => {
-  const {page} = await openViewer(t, {mobile: true, noNativeFullscreen: true, transcript: () => ({
+  const {page} = await openViewer(t, {mobile: true, transcript: () => ({
     available: true, language: 'fr', cues: [
       {start:0, end:3, text:'Bonjour !'}, {start:3, end:9, text:'Bonjour !'}
     ]
@@ -415,9 +410,9 @@ test('live captions and transcript words share lookup, pronunciation and saving'
   const word = page.locator('#watchCaptionLine').getByRole('button', {name:'Bonjour', exact:true});
   await page.clock.runFor(250);
   await expect(word).toBeVisible();
-  await page.locator('#watchFullscreen').click();
+  await page.setViewportSize({width:844,height:390});
   await page.locator('#watchTranscriptToggle').click();
-  await expect(page.locator('#transcript')).toBeHidden();
+  await expect(page.locator('#transcriptList')).toBeHidden();
   await page.evaluate(() => { window.testTime = 4; });
   await page.clock.runFor(250);
   await word.click();
@@ -436,21 +431,19 @@ test('live captions and transcript words share lookup, pronunciation and saving'
   assert.equal(await page.evaluate(() => window.pauseCalls), 2);
 });
 
-test('expanded mode keeps the full transcript scrollable beside or below the video', async t => {
-  const {page} = await openViewer(t, {mobile: true, noNativeFullscreen: true, transcript: () => ({
+test('rotation keeps the full transcript scrollable beside or below the video', async t => {
+  const {page} = await openViewer(t, {mobile: true, transcript: () => ({
     available: true, language: 'en',
     cues: Array.from({length: 80}, (_, index) => ({start:index * 3, end:index * 3 + 3, text:`Caption ${index + 1}.`}))
   })});
   const panel = page.locator('#transcript');
-  const expand = page.locator('#watchFullscreen');
+  const list = page.locator('#transcriptList');
   const toggle = page.locator('#watchTranscriptToggle');
   const frame = page.locator('#yt');
   const source = await frame.getAttribute('src');
   await installPlayer(page);
-  await page.locator('#transcriptTitle').click();
-  await expect(panel).not.toHaveAttribute('open', '');
-  await expand.click();
   await expect(panel).toBeVisible();
+  await expect(page.locator('#watchFullscreen')).toHaveCount(0);
   await expect(page.locator('.transcript-cue')).toHaveCount(80);
   for (const viewport of [{width:390,height:844}, {width:844,height:390}]) {
     await page.setViewportSize(viewport);
@@ -459,43 +452,42 @@ test('expanded mode keeps the full transcript scrollable beside or below the vid
     const transcript = await panel.boundingBox();
     assert.ok(Math.abs(bar.y - (video.y + video.height)) <= 2);
     if (viewport.height > viewport.width) {
-      assert.ok(video.y < 24 && video.height <= video.width / (16 / 9) + 2);
       assert.ok(transcript.y >= bar.y + bar.height && transcript.height > 300);
+      await expect(toggle).toBeHidden();
     } else {
-      assert.ok(transcript.x >= video.x + video.width && transcript.height > 260);
+      assert.ok(transcript.x >= video.x + video.width && transcript.height > 250);
+      await expect(toggle).toBeVisible();
     }
   }
   const follow = page.getByRole('button', {name:'Follow playback'});
-  await panel.hover();
+  await list.hover();
   await page.mouse.wheel(0, 2800);
   await expect(follow).toBeVisible();
-  await expect.poll(() => panel.evaluate(view => view.scrollTop)).toBeGreaterThan(500);
+  await expect.poll(() => list.evaluate(view => view.scrollTop)).toBeGreaterThan(500);
   await page.evaluate(() => { window.testTime = 12; window.testState = 1; });
   await page.clock.runFor(250);
   await expect(page.locator('.transcript-cue.is-active')).toContainText('Caption 5.');
-  assert.ok(await panel.evaluate(view => view.scrollTop > 500));
+  assert.ok(await list.evaluate(view => view.scrollTop > 500));
   await follow.click();
   await expect(follow).toBeHidden();
-  assert.ok(await panel.evaluate(view => view.scrollTop < 200));
+  assert.ok(await list.evaluate(view => view.scrollTop < 200));
   await page.locator('.transcript-jump').last().click();
   assert.deepEqual(await page.evaluate(() => window.seekCalls), [237]);
   await toggle.click();
-  await expect(page.locator('#watchTranscript')).toBeHidden();
-  await toggle.click();
-  await expect(panel).toBeVisible();
-  await expand.click();
+  await expect(list).toBeHidden();
+  await expect(page.locator('#transcriptTitle')).toBeVisible();
+  await page.setViewportSize({width:390,height:844});
   await expect(panel).not.toHaveAttribute('open', '');
+  await expect(page.locator('#transcriptTitle')).toBeVisible();
+  assert.equal(await page.evaluate(() => document.fullscreenElement), null);
   await expect(frame).toHaveAttribute('src', source);
 });
 
-test('expanded captions fit iPhone, iPad and Android when the browser denies fullscreen', async t => {
+test('rotated captions fit iPhone, iPad and Android viewports', async t => {
   for (const device of ['iPhone 13', 'iPad (gen 7)', 'Pixel 7']) {
-    const {page} = await openViewer(t, {device, noNativeFullscreen: true, transcript: watchTestTranscript});
-    const expand = page.locator('#watchFullscreen');
-    await expect(expand).toBeVisible();
-    await expand.click();
-    await expect(expand).toHaveAttribute('aria-expanded', 'true');
-    assert.equal(await page.evaluate(() => document.fullscreenElement), null);
+    const {page} = await openViewer(t, {device, transcript: watchTestTranscript});
+    await expect(page.locator('#watchCaptions')).toBeVisible();
+    await installPlayer(page);
     const portrait = page.viewportSize();
     for (const viewport of [portrait, {width: portrait.height, height: portrait.width}]) {
       await page.setViewportSize(viewport);
@@ -504,40 +496,30 @@ test('expanded captions fit iPhone, iPad and Android when the browser denies ful
       assert.ok(bar.y >= frame.y + frame.height - 1);
       assert.ok(bar.y + bar.height <= viewport.height);
     }
-    await expand.click();
-    await expect(expand).toHaveAttribute('aria-expanded', 'false');
+    assert.equal(await page.evaluate(() => document.fullscreenElement), null);
     await expect(page.locator('.watch-header')).toBeVisible();
   }
 });
 
-test('desktop YouTube fullscreen and Xaana fullscreen keep their own states', async t => {
+test('the YouTube embed can enter and exit native fullscreen independently', async t => {
   const {page} = await openViewer(t, {viewport: {width: 1920, height: 1080}, transcript: watchTestTranscript});
-  const expand = page.locator('#watchFullscreen');
   await page.frameLocator('#yt').locator('body').evaluate(body => body.requestFullscreen());
   await expect.poll(() => page.evaluate(() => document.fullscreenElement?.id)).toBe('yt');
-  await expect(expand).toHaveAttribute('aria-expanded', 'false');
   await page.evaluate(() => document.exitFullscreen());
-  await expect(expand).toBeVisible();
-  await expand.click();
-  await expect.poll(() => page.evaluate(() => document.fullscreenElement?.id)).toBe('watchPlayer');
-  await expect(page.locator('#watchCaptions')).toBeVisible();
-  await page.evaluate(() => document.exitFullscreen());
-  await expect(expand).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('#transcriptList')).toBeVisible();
+  await expect(page.locator('#watchFullscreen')).toHaveCount(0);
 });
 
-test('Telegram uses shell fullscreen when supported and keeps the expanded view on older clients', async t => {
-  for (const telegramFullscreen of [true, false]) {
-    const {page} = await openViewer(t, {telegram: true, telegramFullscreen, mobile: true, transcript: watchTestTranscript});
-    const expand = page.locator('#watchFullscreen');
-    await expand.click();
-    await expect(expand).toHaveAttribute('aria-expanded', 'true');
-    assert.equal(await page.evaluate(() => window.Telegram.WebApp.isFullscreen), telegramFullscreen);
-    await page.setViewportSize({width: 844, height: 390});
-    await expect(page.locator('#watchCaptions')).toBeVisible();
-    if (telegramFullscreen) await page.evaluate(() => window.Telegram.WebApp.exitFullscreen());
-    else await expand.click();
-    await expect(expand).toHaveAttribute('aria-expanded', 'false');
-  }
+test('rotation respects Telegram safe areas without requesting shell fullscreen', async t => {
+  const {page} = await openViewer(t, {telegram: true, mobile: true, lang:'fa', transcript: watchTestTranscript});
+  await page.setViewportSize({width: 844, height: 390});
+  await expect(page.locator('#watchTranscriptToggle')).toBeVisible();
+  await expect.poll(() => page.locator('#watchPlayer').evaluate(el => el.getBoundingClientRect().left)).toBeGreaterThanOrEqual(48);
+  const frame = await page.locator('#yt').boundingBox();
+  const panel = await page.locator('#watchTranscript').boundingBox();
+  assert.ok(panel.x + panel.width <= frame.x);
+  assert.ok(frame.x + frame.width <= 844 - 36);
+  assert.equal(await page.evaluate(() => window.appFullscreenRequests), 0);
 });
 
 test('pending subtitles turn into interactive cues without playing the video', async t => {

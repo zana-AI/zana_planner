@@ -13,10 +13,6 @@
       --watch-safe-right: 0px;
       --watch-safe-bottom: 0px;
       --watch-safe-left: 0px;
-      --player-safe-top: max(10px, env(safe-area-inset-top, 0px), var(--tg-safe-area-inset-top, 0px), var(--tg-content-safe-area-inset-top, 0px), var(--watch-safe-top));
-      --player-safe-right: max(10px, env(safe-area-inset-right, 0px), var(--tg-safe-area-inset-right, 0px), var(--tg-content-safe-area-inset-right, 0px), var(--watch-safe-right));
-      --player-safe-bottom: max(10px, env(safe-area-inset-bottom, 0px), var(--tg-safe-area-inset-bottom, 0px), var(--tg-content-safe-area-inset-bottom, 0px), var(--watch-safe-bottom));
-      --player-safe-left: max(10px, env(safe-area-inset-left, 0px), var(--tg-safe-area-inset-left, 0px), var(--tg-content-safe-area-inset-left, 0px), var(--watch-safe-left));
       --app-bg: #081225;
       --app-panel: #0f1c37;
       --app-border: rgba(170, 196, 238, 0.16);
@@ -71,9 +67,7 @@
     .watch-caption-line.is-off { visibility: hidden; }
     .watch-captions > button { min-height: 44px; padding: 0 10px; border: 1px solid var(--app-border); border-radius: 8px; background: transparent; color: #edf3ff; font: inherit; font-size: 13px; cursor: pointer; }
     .watch-captions > button[aria-pressed="true"], .watch-captions #watchTranscriptToggle[aria-expanded="true"] { background: #1d3456; }
-    .watch-captions > #watchFullscreen { min-width: 44px; font-size: 20px; }
     #watchTranscriptToggle { display: none; }
-    .is-expanded #watchTranscriptToggle { display: inline-block; }
     @media (orientation: landscape) {
       .watch-player .video-wrap { max-height: max(200px, calc(var(--watch-viewport-height) - 138px)); }
     }
@@ -189,49 +183,34 @@
       max-height: 160px;
       overflow: auto;
     }
-    body.watch-expanded { overflow: hidden; }
-    body.watch-expanded > :not(.watch-layout) { visibility: hidden; }
-    .watch-layout.is-expanded {
-      position: fixed;
-      inset: 0;
-      height: var(--watch-viewport-height);
-      display: grid;
-      grid-template-rows: auto minmax(0, 1fr);
-      gap: 10px;
-      background: var(--app-bg);
-      padding:
-        var(--player-safe-top)
-        var(--player-safe-right)
-        var(--player-safe-bottom)
-        var(--player-safe-left);
-      z-index: 10;
+    @media (orientation: landscape) and (min-width: 540px) {
+      :root {
+        --watch-pad-left: max(12px, env(safe-area-inset-left, 0px), var(--watch-safe-left));
+        --watch-pad-right: max(12px, env(safe-area-inset-right, 0px), var(--watch-safe-right));
+      }
+      body {
+        padding-block-start: max(env(safe-area-inset-top, 0px), var(--watch-safe-top));
+        padding-block-end: max(20px, env(safe-area-inset-bottom, 0px), var(--watch-safe-bottom));
+      }
+      .watch-header { margin-inline: 0; }
+      .watch-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) clamp(170px, 30vw, 410px);
+        align-items: start;
+        gap: 10px;
+        margin-block-start: 8px;
+      }
+      .watch-layout.transcript-closed { grid-template-columns: minmax(0, 1fr); }
+      .watch-player { margin: 0; overflow: hidden; border-radius: 10px; }
+      .watch-layout:not(.transcript-closed) .watch-player { position: sticky; top: max(8px, var(--watch-safe-top)); }
+      .watch-captions { justify-content: flex-end; }
+      .watch-caption-line.is-off { display: none; }
+      #watchTranscriptToggle { display: inline-block; }
+      .watch-summary, .transcript-wrap { margin-block-start: 8px; }
+      .transcript summary { padding-inline-end: 112px; }
+      .transcript-list { max-height: min(65dvh, 640px); }
+      .transcript-settings, .word-tools { flex-wrap: wrap; }
     }
-    .watch-layout.is-expanded .watch-player { display: flex; flex-direction: column; min-width: 0; min-height: 0; max-height: 100%; margin: 0; overflow: hidden; border-radius: 10px; }
-    .watch-layout.is-expanded .video-wrap { flex: 0 1 auto; min-height: 0; max-height: calc(var(--watch-viewport-height) * .46); }
-    .watch-layout.is-expanded .watch-captions { flex-shrink: 0; }
-    .watch-layout.is-expanded .watch-caption-line.is-off { display: none; }
-    .watch-layout.is-expanded .watch-reading, .watch-layout.is-expanded .transcript-wrap { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-    .watch-layout.is-expanded :is(#watchProgress, #watchSaveStatus, #videoSummary) { display: none; }
-    .watch-layout.is-expanded .word-tools { flex-shrink: 0; max-height: 40%; margin: 0 0 8px; overflow: auto; }
-    .watch-layout.is-expanded .transcript-wrap { flex: 1; margin: 0; }
-    .watch-layout.is-expanded .transcript { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; overflow-anchor: none; }
-    .watch-layout.is-expanded .transcript summary { position: sticky; inset-block-start: 0; z-index: 1; padding-inline-end: 112px; background: var(--app-panel); }
-    .watch-layout.is-expanded .transcript-header-actions { z-index: 2; }
-    .watch-layout.is-expanded .transcript-list { max-height: none; overflow: visible; }
-    .watch-layout.is-expanded .transcript-settings { flex-wrap: wrap; }
-    @media (orientation: landscape) {
-      .watch-layout.is-expanded { grid-template-columns: minmax(0, 1fr) clamp(170px, 30vw, 410px); grid-template-rows: minmax(0, 1fr); }
-      .watch-layout.is-expanded .watch-player { align-self: center; }
-      .watch-layout.is-expanded .video-wrap { max-height: none; }
-    }
-    @media (orientation: landscape) and (max-width: 900px) {
-      .watch-layout.is-expanded .word-tools { flex-direction: column; align-items: stretch; gap: 6px; }
-      .watch-layout.is-expanded .word-actions { justify-content: flex-end; }
-    }
-    .watch-layout.is-expanded.transcript-closed { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
-    .watch-layout.is-expanded.transcript-closed .watch-player { align-self: center; }
-    .watch-layout.is-expanded.transcript-closed .transcript-wrap { display: none; }
-    .watch-layout.is-expanded.transcript-closed .word-tools { max-height: 30dvh; margin: 0; }
   </style>
 </head>
 <body>
@@ -252,7 +231,6 @@
         <p id="watchCaptionLine" class="watch-caption-line" dir="auto"></p>
         <button id="watchCaptionToggle" type="button" aria-pressed="true" aria-controls="watchCaptionLine"></button>
         <button id="watchTranscriptToggle" type="button" aria-controls="watchTranscript" aria-expanded="true"></button>
-        <button id="watchFullscreen" type="button" aria-controls="watchPlayer" aria-expanded="false">⛶</button>
       </div>
     </div>
     <div class="watch-reading">
@@ -342,7 +320,7 @@
     connecting: 'در حال اتصال به یوتیوب…',
     watched: 'بخش‌های دیده‌شده', transcript: 'زیرنویس', transcriptFontSize: 'اندازهٔ متن زیرنویس',
     transcriptSettings: 'تنظیمات زیرنویس', resumeWatched: 'رفتن به آخرین بخش دیده‌شده',
-    watchCaptions: 'زیرنویس زانا', watchFullscreen: 'تمام‌صفحه با زیرنویس زانا', exitFullscreen: 'خروج از تمام‌صفحه',
+    watchCaptions: 'زیرنویس زانا',
     fullTranscript: 'متن کامل', followPlayback: 'دنبال کردن پخش',
     fetchingSubtitles: 'در حال دریافت زیرنویس…',
     noSubtitles: 'برای این ویدیو زیرنویسی پیدا نشد. بدون زیرنویس هم می‌تونی تماشاش کنی.',
@@ -363,7 +341,7 @@
     connecting: 'Connecting to YouTube…',
     watched: 'Watched sections', transcript: 'Transcript', transcriptFontSize: 'Transcript text size',
     transcriptSettings: 'Transcript settings', resumeWatched: 'Jump to furthest watched point',
-    watchCaptions: 'Xaana captions', watchFullscreen: 'Full screen with Xaana captions', exitFullscreen: 'Exit full screen',
+    watchCaptions: 'Xaana captions',
     fullTranscript: 'Transcript', followPlayback: 'Follow playback',
     fetchingSubtitles: 'Fetching subtitles…',
     noSubtitles: 'Subtitles aren’t available for this video. You can still watch it.',
@@ -474,54 +452,23 @@
     try { localStorage.setItem(captionPreference, enabled ? 'on' : 'off'); } catch (_) {}
   });
   var watchPlayer = document.getElementById('watchPlayer');
-  var watchFullscreen = document.getElementById('watchFullscreen');
   var watchTranscriptToggle = document.getElementById('watchTranscriptToggle');
   var transcriptFollow = document.getElementById('transcriptFollow');
   var transcriptFollowing = true;
-  var watchExpanded = false;
-  var inlineTranscriptOpen = transcriptPanel.open;
-  var watchHasNativeFullscreen = false;
-  var telegramOwnFullscreen = false;
   watchTranscriptToggle.textContent = copy.fullTranscript;
   transcriptFollow.textContent = copy.followPlayback;
   watchTranscriptToggle.addEventListener('click', function() { transcriptPanel.open = !transcriptPanel.open; });
   transcriptFollow.addEventListener('click', function() {
     setTranscriptFollowing(true);
     scrollToActiveTranscriptCue();
-    transcriptViewport().focus({preventScroll: true});
+    transcriptList.focus({preventScroll: true});
   });
   function syncTranscriptControls() {
-    if (watchExpanded && !transcriptPanel.open && transcriptPanel.contains(document.activeElement)) {
-      watchTranscriptToggle.focus({preventScroll: true});
-    }
     watchPlayer.classList.toggle('transcript-closed', !transcriptPanel.open);
     watchTranscriptToggle.setAttribute('aria-expanded', String(transcriptPanel.open));
     transcriptFollow.hidden = transcriptFollowing || !transcriptPanel.open;
   }
-  function setWatchExpanded(expanded) {
-    var changed = watchExpanded !== expanded;
-    if (changed && expanded) inlineTranscriptOpen = transcriptPanel.open;
-    if (changed) transcriptPanel.open = expanded || inlineTranscriptOpen;
-    watchExpanded = expanded;
-    watchPlayer.classList.toggle('is-expanded', expanded);
-    document.body.classList.toggle('watch-expanded', expanded);
-    transcriptPanel.tabIndex = expanded ? 0 : -1;
-    transcriptList.tabIndex = expanded ? -1 : 0;
-    watchFullscreen.setAttribute('aria-expanded', String(expanded));
-    watchFullscreen.textContent = expanded ? '×' : '⛶';
-    watchFullscreen.title = expanded ? copy.exitFullscreen : copy.watchFullscreen;
-    watchFullscreen.setAttribute('aria-label', watchFullscreen.title);
-    syncTranscriptControls();
-    if (changed) scrollToActiveTranscriptCue();
-  }
-  setWatchExpanded(false);
-  watchFullscreen.addEventListener('click', function() {
-    if (watchExpanded) closeWatchFullscreen();
-    else openWatchFullscreen();
-  });
-  document.addEventListener('keydown', function(event) {
-    if (event.key === 'Escape' && watchExpanded && !watchFullscreenElement()) closeWatchFullscreen();
-  });
+  syncTranscriptControls();
   var videoDuration = 0;
   var cues = [];
   var activeCueIndex = -1;
@@ -802,31 +749,24 @@
     });
   }
 
-  function transcriptViewport() {
-    return watchExpanded ? transcriptPanel : transcriptList;
-  }
-
   function setTranscriptFollowing(following) {
     transcriptFollowing = following;
     transcriptFollow.hidden = following || !transcriptPanel.open;
   }
 
-  function pauseTranscriptFollow(event) {
-    var view = transcriptViewport();
-    if (event.currentTarget === view && view.scrollHeight > view.clientHeight) setTranscriptFollowing(false);
+  function pauseTranscriptFollow() {
+    if (transcriptList.scrollHeight > transcriptList.clientHeight) setTranscriptFollowing(false);
   }
 
-  [transcriptPanel, transcriptList].forEach(function(view) {
-    view.addEventListener('wheel', pauseTranscriptFollow, {passive: true});
-    view.addEventListener('touchmove', pauseTranscriptFollow, {passive: true});
-    view.addEventListener('pointerdown', function(event) {
-      if (event.target === view && event.pointerType === 'mouse') pauseTranscriptFollow(event);
-    });
-    view.addEventListener('keydown', function(event) {
-      if (event.target === view && ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' '].includes(event.key)) {
-        pauseTranscriptFollow(event);
-      }
-    });
+  transcriptList.addEventListener('wheel', pauseTranscriptFollow, {passive: true});
+  transcriptList.addEventListener('touchmove', pauseTranscriptFollow, {passive: true});
+  transcriptList.addEventListener('pointerdown', function(event) {
+    if (event.target === transcriptList && event.pointerType === 'mouse') pauseTranscriptFollow();
+  });
+  transcriptList.addEventListener('keydown', function(event) {
+    if (event.target === transcriptList && ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' '].includes(event.key)) {
+      pauseTranscriptFollow();
+    }
   });
 
   function scrollToActiveTranscriptCue() {
@@ -836,7 +776,7 @@
   }
 
   function scrollCueWithinTranscript(button, behavior) {
-    var list = transcriptViewport();
+    var list = transcriptList;
     if (!button) return;
     // scrollIntoView() may also scroll the document, which moves the player
     // off-screen as captions advance. Move only the transcript's own viewport.
@@ -1122,77 +1062,19 @@
     try {
       if (!window.Telegram || !window.Telegram.WebApp || typeof window.Telegram.WebApp.onEvent !== "function") return;
       var webApp = window.Telegram.WebApp;
-      ["viewportChanged", "safeAreaChanged", "contentSafeAreaChanged"].forEach(function(eventName) {
+      ["viewportChanged", "safeAreaChanged", "contentSafeAreaChanged", "fullscreenChanged"].forEach(function(eventName) {
         webApp.onEvent(eventName, syncTelegramLayoutVars);
       });
-      webApp.onEvent('fullscreenChanged', function() {
-        syncTelegramLayoutVars();
-        if (!telegramOwnFullscreen) return;
-        if (!webApp.isFullscreen) {
-          telegramOwnFullscreen = false;
-          setWatchExpanded(false);
-        } else if (!watchExpanded) {
-          closeWatchFullscreen();
-        }
-      });
-      webApp.onEvent('fullscreenFailed', function() { telegramOwnFullscreen = false; });
     } catch (e) {
       dlog("layout event install failed: " + e);
     }
   }
 
-  function watchFullscreenElement() {
-    return document.fullscreenElement || document.webkitFullscreenElement;
-  }
-
-  function runFullscreenMethod(target, method) {
-    if (typeof method !== 'function') return;
-    try {
-      var result = method.call(target);
-      if (result && typeof result.catch === 'function') result.catch(function(error) { dlog('fullscreen: ' + error); });
-    } catch (e) {
-      dlog('fullscreen: ' + e);
-    }
-  }
-
-  function openWatchFullscreen() {
-    setWatchExpanded(true);
-    var webApp = window.Telegram && window.Telegram.WebApp;
-    if (webApp && webApp.initData) {
-      if (!webApp.isFullscreen && !telegramOwnFullscreen && typeof webApp.isVersionAtLeast === 'function'
-          && webApp.isVersionAtLeast('8.0') && typeof webApp.requestFullscreen === 'function') {
-        telegramOwnFullscreen = true;
-        try { webApp.requestFullscreen(); } catch (_) { telegramOwnFullscreen = false; }
-      }
-      return;
-    }
-    runFullscreenMethod(watchPlayer, watchPlayer.requestFullscreen || watchPlayer.webkitRequestFullscreen);
-  }
-
-  function closeWatchFullscreen() {
-    setWatchExpanded(false);
-    var webApp = window.Telegram && window.Telegram.WebApp;
-    if (telegramOwnFullscreen && webApp && webApp.isFullscreen) {
-      telegramOwnFullscreen = false;
-      runFullscreenMethod(webApp, webApp.exitFullscreen);
-    }
-    if (watchFullscreenElement() === watchPlayer) {
-      runFullscreenMethod(document, document.exitFullscreen || document.webkitExitFullscreen);
-    }
-  }
-
-  function syncBrowserFullscreen() {
-    var element = watchFullscreenElement();
-    if (element === watchPlayer) watchHasNativeFullscreen = true;
-    if (!element && watchHasNativeFullscreen) {
-      watchHasNativeFullscreen = false;
-      setWatchExpanded(false);
-    }
-    syncTelegramLayoutVars();
-  }
-
   installTelegramLayoutSync();
-  window.addEventListener('resize', syncTelegramLayoutVars);
+  window.addEventListener('resize', function() {
+    syncTelegramLayoutVars();
+    scrollToActiveTranscriptCue();
+  });
 
   if (!videoId) {
     document.body.innerHTML = '<p>Missing video_id.</p>';
@@ -1858,8 +1740,8 @@
   }, 15000);
 
   // Safe-area insets change when the frame enters or leaves full screen.
-  document.addEventListener('fullscreenchange', syncBrowserFullscreen);
-  document.addEventListener('webkitfullscreenchange', syncBrowserFullscreen);
+  document.addEventListener('fullscreenchange', syncTelegramLayoutVars);
+  document.addEventListener('webkitfullscreenchange', syncTelegramLayoutVars);
 })();
   </script>
 </body>
