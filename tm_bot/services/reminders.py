@@ -1,9 +1,30 @@
 from typing import List, Tuple
-from datetime import datetime
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from models.models import Promise
 from services.ranking import RankingService
 from repositories.settings_repo import SettingsRepository
+
+
+def days_since_activity(now: datetime, last_activity: datetime, timezone_name: str | None) -> int:
+    """Count quiet calendar days in the recipient's timezone."""
+    try:
+        tz = ZoneInfo(timezone_name or "UTC")
+    except (ValueError, ZoneInfoNotFoundError):
+        tz = timezone.utc
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+    if last_activity.tzinfo is None:
+        last_activity = last_activity.replace(tzinfo=timezone.utc)
+    return max(0, (now.astimezone(tz).date() - last_activity.astimezone(tz).date()).days)
+
+
+def is_checkin_day(quiet_days: int) -> bool:
+    """Daily for two quiet days, then every few days, then weekly."""
+    return quiet_days in (0, 1, 2, 4, 6, 9, 12) or (
+        quiet_days >= 16 and (quiet_days - 16) % 7 == 0
+    )
 
 
 class RemindersService:

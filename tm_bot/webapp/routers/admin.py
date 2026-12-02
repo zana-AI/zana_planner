@@ -42,8 +42,8 @@ from sqlalchemy import text, bindparam
 from utils.admin_utils import is_admin
 from utils.logger import get_logger
 from ..notifications import send_club_telegram_ready_notification
-from llms.llm_env_utils import load_llm_env
-from llms.llm_model_config import MODEL_CONFIGS, FALLBACK_MODELS, MODEL_PRICING, needs_global_location
+from llms.llm_env_utils import load_llm_env, model_base_config
+from llms.llm_model_config import MODEL_CONFIGS, FALLBACK_MODELS, MODEL_PRICING
 from llms.model_policy import get_announced_rate_limit, snapshot
 from llms.providers.factory import create_provider_adapter
 from langchain_google_genai import ChatGoogleGenerativeAI
@@ -251,41 +251,6 @@ def _load_llm_cfg_for_admin() -> tuple[Optional[Dict[str, Any]], Optional[str]]:
     except Exception as exc:
         logger.warning("Admin LLM config inspection failed: %s", exc)
         return None, _mask_llm_error(exc)
-
-
-def _llm_base_config(cfg: Dict[str, Any], provider: str, model: str) -> Dict[str, Any]:
-    temperatures = {
-        "router": float(cfg.get("LLM_ROUTER_TEMPERATURE", 0.2)),
-        "planner": float(cfg.get("LLM_PLANNER_TEMPERATURE", 0.2)),
-        "responder": float(cfg.get("LLM_RESPONDER_TEMPERATURE", 0.7)),
-    }
-    llm_location = cfg.get("GCP_LLM_LOCATION") or cfg.get("GCP_LOCATION")
-    if provider == "gemini" and needs_global_location(model):
-        llm_location = "global"
-    return {
-        "project_id": cfg.get("GCP_PROJECT_ID"),
-        "llm_location": llm_location,
-        "request_timeout_seconds": min(float(cfg.get("LLM_REQUEST_TIMEOUT_SECONDS", 30.0)), 30.0),
-        "max_retries": 1,
-        "include_thoughts": False,
-        "thinking_level": None,
-        "planner_response_schema": None,
-        "temperatures": temperatures,
-        "feature_policy": "safe",
-        "model_name": model,
-        "openai_model": model,
-        "deepseek_model": model,
-        "groq_model": model,
-        "xai_model": model,
-        "openai_api_key": cfg.get("OPENAI_API_KEY", ""),
-        "deepseek_api_key": cfg.get("DEEPSEEK_API_KEY", ""),
-        "deepseek_base_url": cfg.get("DEEPSEEK_BASE_URL", "https://api.deepseek.com/v1"),
-        "groq_api_key": cfg.get("GROQ_API_KEY", ""),
-        "groq_base_url": cfg.get("GROQ_BASE_URL", "https://api.groq.com/openai/v1"),
-        "groq_plan_tier": cfg.get("GROQ_PLAN_TIER", "free"),
-        "xai_api_key": cfg.get("XAI_API_KEY", "") or cfg.get("GROK_API_KEY", ""),
-        "xai_base_url": cfg.get("XAI_BASE_URL", "https://api.x.ai/v1"),
-    }
 
 
 def _message_preview(content: Any) -> str:
@@ -1406,7 +1371,7 @@ async def test_llm_backend(
             adapter = create_provider_adapter(cfg)
             role_model = adapter.build_role_model(
                 role,
-                _llm_base_config(cfg, provider, model),
+                model_base_config(cfg, provider, model),
             )
             messages = [
                 SystemMessage(content="You are an LLM backend connectivity smoke test. Reply briefly."),

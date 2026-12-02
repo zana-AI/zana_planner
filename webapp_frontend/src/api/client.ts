@@ -40,6 +40,8 @@ import type {
   ClubSharedContent,
   HeatmapData,
   ConsumeEventRequest,
+  PodcastOpenResponse,
+  TranscriptCue,
   PdfOpenResponse,
   PdfHighlight,
   CreatePdfHighlightRequest,
@@ -276,9 +278,12 @@ class ApiClient {
     return response.json();
   }
 
+  contentFileHeaders(url: string): Record<string, string> {
+    return url.startsWith('/api/') ? this.buildAuthHeaders() : {};
+  }
+
   async fetchPdfBlob(pdfUrl: string): Promise<Blob> {
-    const isApiPath = pdfUrl.startsWith('/api/');
-    const headers = isApiPath ? this.buildAuthHeaders() : {};
+    const headers = this.contentFileHeaders(pdfUrl);
     const response = await fetch(pdfUrl, { method: 'GET', headers });
     if (!response.ok) {
       let errorMessage = `HTTP error ${response.status}`;
@@ -357,10 +362,10 @@ class ApiClient {
   /**
    * Resolve content URL and upsert into catalog. Returns content row.
    */
-  async resolveContent(url: string): Promise<Content & { content_id?: string }> {
-    return this.request<Content & { content_id?: string }>('/content/resolve', {
+  async resolveContent(url: string, savePodcast = false): Promise<Content & { content_id?: string; podcast_saved?: boolean }> {
+    return this.request('/content/resolve', {
       method: 'POST',
-      body: JSON.stringify({ url }),
+      body: JSON.stringify({ url, ...(savePodcast && { save_podcast: true }) }),
     });
   }
 
@@ -469,6 +474,24 @@ class ApiClient {
   async getPdfOpen(contentId: string, clubId?: string): Promise<PdfOpenResponse> {
     const query = clubId ? `?club_id=${encodeURIComponent(clubId)}` : '';
     return this.request<PdfOpenResponse>(`/content/${encodeURIComponent(contentId)}/pdf${query}`);
+  }
+
+  async openPodcast(contentId: string, clubId?: string): Promise<PodcastOpenResponse> {
+    const query = clubId ? `?club_id=${encodeURIComponent(clubId)}` : '';
+    return this.request(`/content/${encodeURIComponent(contentId)}/podcast${query}`);
+  }
+
+  async getPodcastTranscript(contentId: string, clubId?: string): Promise<{ cues: TranscriptCue[] }> {
+    const query = clubId ? `?club_id=${encodeURIComponent(clubId)}` : '';
+    return this.request(`/content/${encodeURIComponent(contentId)}/podcast/transcript${query}`);
+  }
+
+  async savePodcastPosition(contentId: string, seconds: number): Promise<{ saved: boolean }> {
+    return this.request(`/content/${encodeURIComponent(contentId)}/podcast/position`, {
+      method: 'PATCH',
+      body: JSON.stringify({ seconds }),
+      keepalive: true,
+    });
   }
 
   /**

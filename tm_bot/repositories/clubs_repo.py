@@ -435,6 +435,8 @@ class ClubsRepository:
                         c.owner_user_id,
                         c.name,
                         c.telegram_chat_id,
+                        c.telegram_ready_at_utc,
+                        c.created_at_utc,
                         COALESCE(c.reminder_time, '21:00') AS reminder_time,
                         c.language,
                         c.timezone,
@@ -450,6 +452,27 @@ class ClubsRepository:
                 """),
             ).mappings().fetchall()
             return [dict(row) for row in rows]
+
+    def get_latest_reminder_activity(self, club_id: str, chat_id: str) -> datetime | None:
+        """Latest human group message or check-in from an active club member."""
+        with get_db_session() as session:
+            return session.execute(
+                text("""
+                    SELECT GREATEST(
+                        (SELECT MAX(CAST(c.created_at_utc AS timestamptz))
+                         FROM conversations c
+                         WHERE c.chat_id = :chat_id AND c.message_type = 'user'
+                           AND c.content NOT IN ('[message_reaction]', '[pinned_message]', '[chat_member]')),
+                        (SELECT MAX(CAST(a.at_utc AS timestamptz))
+                         FROM club_members cm
+                         JOIN promise_club_shares pcs ON pcs.club_id = cm.club_id
+                         JOIN actions a ON a.user_id = cm.user_id AND a.promise_uuid = pcs.promise_uuid
+                         WHERE cm.club_id = :club_id AND cm.status = 'active'
+                           AND a.action_type = 'club_checkin')
+                    );
+                """),
+                {"club_id": club_id, "chat_id": str(chat_id)},
+            ).scalar()
 
     def update_club_context(
         self,

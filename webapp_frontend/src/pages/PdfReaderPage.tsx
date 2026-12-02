@@ -88,13 +88,13 @@ export function PdfReaderPage() {
 
   const [assetId, setAssetId] = useState('');
   const [pdfUrl, setPdfUrl] = useState('');
-  const [pdfBytes, setPdfBytes] = useState<Uint8Array | null>(null);
   const [progressRatio, setProgressRatio] = useState(0);
   const [resumeRatio, setResumeRatio] = useState(0);
   const [coverageBuckets, setCoverageBuckets] = useState<number[]>(() => Array(PDF_READ_BUCKET_COUNT).fill(0));
   const [coverageBucketCount, setCoverageBucketCount] = useState(PDF_READ_BUCKET_COUNT);
   const [highlights, setHighlights] = useState<PdfHighlight[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [syncStatus, setSyncStatus] = useState<'idle' | 'pending' | 'saving' | 'saved' | 'error'>('idle');
   const [error, setError] = useState('');
   const [scale, setScale] = useState(1);
@@ -163,11 +163,11 @@ export function PdfReaderPage() {
     pageNumber,
     setPageNumber,
     documentRendering,
+    documentFailed,
   } = usePdfDocument({
-    pdfBytes,
+    pdfUrl,
     resumeRatioRef,
     pendingScrollFractionRef,
-    setError,
   });
 
   useEffect(() => {
@@ -333,65 +333,63 @@ export function PdfReaderPage() {
     setResumeRatio(boundedRatio);
   };
 
-  const load = async () => {
-    if (!canOpen || !canLoadApi) return;
-    setLoading(true);
-    setClubShareId(null);
-    setViewingUserId(null);
-    setCoReadersOpen(false);
-    setError('');
-    setPdfUrl('');
-    setPdfBytes(null);
-    try {
-      const open = await apiClient.getPdfOpen(contentId, requestedClubId || undefined);
-      setAssetId(open.asset_id);
-      setPdfUrl(open.pdf_url);
-      setContentTitle(open.title || '');
-      setContentLanguage(open.language || '');
-      setClubId(open.club_id || null);
-      setClubShareId(requestedClubId && open.club_id === requestedClubId ? requestedClubId : null);
-      setIsTeacher(Boolean(open.is_teacher));
-      const blob = await apiClient.fetchPdfBlob(open.pdf_url);
-      setPdfBytes(new Uint8Array(await blob.arrayBuffer()));
-      const resume = Number(open.last_position ?? 0);
-      const boundedResume = clampRatio(resume);
-      resumeRatioRef.current = boundedResume;
-      progressRatioRef.current = boundedResume;
-      savedRatioRef.current = boundedResume;
-      setResumeRatio(boundedResume);
-      setProgressRatio(clampRatio(Number(open.progress_ratio ?? 0)));
-      setSyncStatus('saved');
-
-      const heatmap = await apiClient.getContentHeatmap(contentId);
-      const bucketCount = heatmap.bucket_count || PDF_READ_BUCKET_COUNT;
-      const normalizedBuckets = normalizeBuckets(heatmap.buckets, bucketCount);
-      coverageBucketsRef.current = normalizedBuckets;
-      dwellSecondsRef.current = Array(bucketCount).fill(0);
-      setCoverageBucketCount(bucketCount);
-      setCoverageBuckets(normalizedBuckets);
-      setProgressRatio(computeCoverageRatio(normalizedBuckets));
-
-      const h = await apiClient.getPdfHighlights(contentId, open.asset_id, viewingUserId || undefined, requestedClubId || undefined);
-      setHighlights(h.items || []);
-    } catch (err) {
-      if (err instanceof ApiError) {
-        setError(err.message || 'Failed to open PDF');
-      } else {
-        setError(t('pdfReader.failedToOpenPdf'));
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
     if (isReady && isTelegramMiniApp && !authData && !hasBrowserToken) {
       setLoading(false);
       setError(t('pdfReader.telegramDidNotProvideAuthenticationDataPleas'));
       return;
     }
-    load();
-  }, [contentId, requestedClubId, canLoadApi, isReady, isTelegramMiniApp, authData, hasBrowserToken]);
+    if (!contentId || !canLoadApi) return;
+
+    let cancelled = false;
+    setLoading(true);
+    setClubShareId(null);
+    setViewingUserId(null);
+    setCoReadersOpen(false);
+    setError('');
+    setPdfUrl('');
+    setAssetId('');
+    setHighlights([]);
+
+    apiClient.getPdfOpen(contentId, requestedClubId || undefined)
+      .then((open) => {
+        if (cancelled) return;
+        const resume = clampRatio(Number(open.last_position ?? 0));
+        resumeRatioRef.current = resume;
+        progressRatioRef.current = resume;
+        savedRatioRef.current = resume;
+        setResumeRatio(resume);
+        setProgressRatio(clampRatio(Number(open.progress_ratio ?? 0)));
+        setSyncStatus('saved');
+
+        const bucketCount = open.bucket_count || PDF_READ_BUCKET_COUNT;
+        const buckets = normalizeBuckets(open.buckets || [], bucketCount);
+        coverageBucketsRef.current = buckets;
+        dwellSecondsRef.current = Array(bucketCount).fill(0);
+        setCoverageBucketCount(bucketCount);
+        setCoverageBuckets(buckets);
+
+        setAssetId(open.asset_id);
+        setContentTitle(open.title || '');
+        setContentLanguage(open.language || '');
+        setClubId(open.club_id || null);
+        setClubShareId(requestedClubId && open.club_id === requestedClubId ? requestedClubId : null);
+        setIsTeacher(Boolean(open.is_teacher));
+        setPdfUrl(open.pdf_url);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(t(err instanceof ApiError && err.message === 'PDF file missing on server'
+            ? 'pdfReader.fileMissing'
+            : 'pdfReader.failedToOpenPdf'));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => { cancelled = true; };
+  }, [contentId, requestedClubId, canLoadApi, isReady, isTelegramMiniApp, authData, hasBrowserToken, loadAttempt]);
 
   // The reader is always the immersive layout now; give it the full height.
   useEffect(() => {
@@ -426,17 +424,21 @@ export function PdfReaderPage() {
     loadSavedWords();
   }, [contentId, canLoadApi]);
 
-  // Re-fetch highlights whenever the teacher switches which student's marks
-  // they're looking at.
+  // Load highlights independently of the page and refresh them when a
+  // teacher switches which student's marks they're looking at.
   useEffect(() => {
     if (!contentId || !assetId || !canLoadApi) return;
+    let cancelled = false;
     apiClient
       .getPdfHighlights(contentId, assetId, viewingUserId || undefined, clubShareId || undefined)
-      .then((h) => setHighlights(h.items || []))
+      .then((h) => {
+        if (!cancelled) setHighlights(h.items || []);
+      })
       .catch(() => {
         /* keep showing the last-known highlights on a transient failure */
       });
-  }, [viewingUserId, clubShareId]);
+    return () => { cancelled = true; };
+  }, [contentId, assetId, canLoadApi, viewingUserId, clubShareId]);
 
   // Live co-reading: on club-shared content, poll for the other side's
   // highlights every few seconds so a teacher and student marking up the
@@ -575,7 +577,7 @@ export function PdfReaderPage() {
     let textLayer: pdfjsLib.TextLayer | null = null;
 
     async function renderPage() {
-      if (!pdfDoc || !canvasRef.current || !textLayerRef.current) return;
+      if (loading || documentRendering || !pdfDoc || !canvasRef.current || !textLayerRef.current) return;
       setRendering(true);
       setSelectionDraft(null);
       try {
@@ -763,7 +765,7 @@ export function PdfReaderPage() {
       renderTask?.cancel();
       textLayer?.cancel();
     };
-  }, [clearPinchPreview, pdfDoc, pageNumber, scale]);
+  }, [clearPinchPreview, documentRendering, loading, pdfDoc, pageNumber, scale]);
 
   const getVisibleReadRange = () => {
     const shell = shellRef.current;
@@ -943,7 +945,7 @@ export function PdfReaderPage() {
     const observer = new ResizeObserver(([entry]) => setShellWidth(Math.round(entry.contentRect.width)));
     observer.observe(shell);
     return () => observer.disconnect();
-  }, [loading, pdfUrl]);
+  }, [pdfDoc]);
   useEffect(() => {
     const previousWidth = lastShellWidthRef.current;
     lastShellWidthRef.current = shellWidth;
@@ -1230,9 +1232,9 @@ export function PdfReaderPage() {
             </div>
           )}
         </header>
-        {loading ? (
-          <div className="pdf-reader-empty">{t('pdfReader.loadingPdf')}</div>
-        ) : pdfUrl ? (
+        {loading || documentRendering || (pdfUrl && !pdfDoc && !documentFailed) ? (
+          <div className="pdf-reader-empty" role="status">{t('pdfReader.loadingPdf')}</div>
+        ) : pdfDoc ? (
           <div
             ref={shellRef}
             className={`pdf-reader-canvas-shell${isPanning ? ' pdf-reader-canvas-shell--panning' : ''}`}
@@ -1281,11 +1283,18 @@ export function PdfReaderPage() {
             {isRendering && <div className="pdf-reader-rendering">{t('pdfReader.rendering')}</div>}
           </div>
         ) : (
-          <div className="pdf-reader-empty pdf-reader-empty--error">{t('pdfReader.pdfUrlUnavailable')}</div>
+          <div className="pdf-reader-empty pdf-reader-empty--error">
+            <p role="alert">{error || t('pdfReader.failedToOpenPdf')}</p>
+            {canLoadApi && (
+              <button className="btn btn-ghost" type="button" onClick={() => setLoadAttempt((attempt) => attempt + 1)}>
+                {t('common.retry')}
+              </button>
+            )}
+          </div>
         )}
         {/* Page turns: edge buttons, always visible (no swipe — it fights
             text selection and panning). */}
-        {pdfUrl && !loading && (
+        {pdfDoc && (
           <>
             <button
               className="pdf-reader-page-zone pdf-reader-page-zone--prev"
@@ -1330,7 +1339,7 @@ export function PdfReaderPage() {
               </span>
             </button>
           </div>
-          {error && <div className="pdf-reader-inline-error">{error}</div>}
+          {pdfDoc && error && <div className="pdf-reader-inline-error" role="alert">{error}</div>}
         </footer>
       </section>
 

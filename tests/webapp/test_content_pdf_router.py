@@ -222,6 +222,8 @@ def test_get_pdf_open_returns_signed_url(monkeypatch):
     assert body["asset_id"] == "asset-1"
     assert body["pdf_url"] == "https://signed.example/pdf"
     assert body["progress_ratio"] == 0.25
+    assert body["bucket_count"] == 4
+    assert body["buckets"] == [1, 0, 0, 0]
 
 
 def test_pdf_highlight_crud(monkeypatch):
@@ -353,6 +355,17 @@ def test_local_pdf_open_and_file(monkeypatch, tmp_path):
     assert file_resp.status_code == 200
     assert file_resp.content == b"%PDF-1.7 local test"
     assert file_resp.headers["content-type"].startswith("application/pdf")
+    byte_range = client.get(body["pdf_url"], headers={"Range": "bytes=0-4"})
+    assert byte_range.status_code == 206
+    assert byte_range.content == b"%PDF-"
+    assert byte_range.headers["content-range"] == "bytes 0-4/19"
+
+
+def test_missing_pdf_file_is_reported_at_open(monkeypatch, tmp_path):
+    app, _ = _build_local_app(monkeypatch, file_path=tmp_path / "missing.pdf")
+    response = TestClient(app).get("/api/content/content-1/pdf")
+    assert response.status_code == 404
+    assert response.json()["detail"] == "PDF file missing on server"
 
 
 def test_local_pdf_thumbnail_is_ownership_checked(monkeypatch, tmp_path):

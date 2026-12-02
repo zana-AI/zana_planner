@@ -782,7 +782,23 @@ export interface MyContentsResponse {
   facets?: MyContentsFacets;
 }
 
-export interface PdfOpenResponse {
+export interface PodcastOpenResponse {
+  title?: string;
+  show?: string;
+  audio_url: string;
+  source_url: string;
+  share_url?: string;
+  has_transcript: boolean;
+  last_position?: number;
+}
+
+export interface TranscriptCue {
+  start: number;
+  end: number;
+  text: string;
+}
+
+export interface PdfOpenResponse extends HeatmapData {
   content_id: string;
   asset_id: string;
   pdf_url: string;

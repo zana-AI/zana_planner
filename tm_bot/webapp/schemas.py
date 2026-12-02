@@ -628,6 +628,7 @@ class StopFocusRequest(BaseModel):
 class ResolveContentRequest(BaseModel):
     """Request model for resolving a content URL."""
     url: str
+    save_podcast: bool = False
 
 
 class AddUserContentRequest(BaseModel):

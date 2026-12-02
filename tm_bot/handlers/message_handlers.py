@@ -10,7 +10,6 @@ import json
 import re
 import hashlib
 import uuid
-from datetime import datetime
 from typing import Optional, TYPE_CHECKING
 
 from telegram import Update, ReplyKeyboardMarkup, ReplyKeyboardRemove, KeyboardButton
@@ -23,8 +22,11 @@ from services.voice_service import VoiceService
 from services.content_service import ContentService
 from services.content_resolve_service import ContentResolveService
 from services.object_storage_service import ObjectStorageService
+from services.pdf_metadata import read_pdf_metadata
+from services.podcast_sources import podcast_link_kind
 from services.inbound_message_queue import InboundBatch, InboundMessageQueue, QueuedInboundMessage
 from services.response_service import ResponseService
+from services.reminders import days_since_activity, is_checkin_day
 from repositories.content_repo import ContentRepository
 from platforms.interfaces import IResponseService
 from llms.llm_handler import LLMHandler
@@ -43,7 +45,7 @@ from utils.admin_utils import is_admin
 from services.broadcast_service import get_all_users_from_db, send_broadcast, parse_broadcast_time, execute_broadcast_from_db
 from services.bot_stats import get_version_stats_postgres
 from services.avatar_service import AvatarService
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 from utils.miniapp_urls import authenticated_miniapp_url
@@ -158,17 +160,6 @@ class MessageHandlers:
         raw = re.sub(r"[^a-z0-9._-]+", "-", raw).strip("-._")
         return raw or "document"
 
-    @staticmethod
-    def _count_pdf_pages(payload: bytes) -> Optional[int]:
-        try:
-            from io import BytesIO
-            from pypdf import PdfReader
-
-            reader = PdfReader(BytesIO(payload))
-            return int(len(reader.pages))
-        except Exception:
-            return None
-    
     def _update_user_info(self, user_id: int, user) -> None:
         """Extract and update user info (first_name, username, last_seen) from Telegram user object."""
         try:
@@ -1335,7 +1326,7 @@ class MessageHandlers:
             return
 
         checksum = hashlib.sha256(payload).hexdigest()
-        page_count = self._count_pdf_pages(payload)
+        page_count, language = await asyncio.to_thread(read_pdf_metadata, payload)
         normalized_name = self._normalize_pdf_name(getattr(doc, "file_name", None))
         canonical_url = f"telegram://pdf/{user_id}/{normalized_name}"
         original_url = f"telegram://file/{doc.file_id}"
@@ -1361,7 +1352,7 @@ class MessageHandlers:
             title=doc.file_name or f"{normalized_name}.pdf",
             description=None,
             author_channel="telegram",
-            language=None,
+            language=language,
             published_at=None,
             duration_seconds=None,
             estimated_read_seconds=(page_count * 120) if page_count else None,
@@ -1420,7 +1411,7 @@ class MessageHandlers:
             title=doc.file_name or f"{normalized_name}.pdf",
             description=None,
             author_channel="telegram",
-            language=None,
+            language=language,
             published_at=None,
             duration_seconds=None,
             estimated_read_seconds=(page_count * 120) if page_count else None,
@@ -2549,9 +2540,18 @@ class MessageHandlers:
         callback_handlers = CallbackHandlers(self.plan_keeper, self.application, self.response_service, self.miniapp_url)
         await callback_handlers.cleanup_unread_morning_messages(context, user_id)
     
+    def _quiet_days_for_nudge(self, user_id: int) -> int | None:
+        timezone_name, last_activity = self.plan_keeper.settings_repo.get_reminder_activity(user_id)
+        if timezone_name == "DISABLED" or not last_activity:
+            return None
+        return days_since_activity(datetime.now(timezone.utc), last_activity, timezone_name)
+
     async def scheduled_nightly_reminders_for_one(self, context: CallbackContext) -> None:
         """Scheduled callback for nightly reminders."""
         user_id = context.job.data["user_id"]
+        quiet_days = self._quiet_days_for_nudge(user_id)
+        if quiet_days is None or not is_checkin_day(quiet_days):
+            return
         is_quiet_mode = _is_staging_or_test_mode()
         if is_quiet_mode:
             logger.debug(f"[REMINDER] Running scheduled nightly reminder for user {user_id}")
@@ -2582,6 +2582,9 @@ class MessageHandlers:
     async def scheduled_morning_reminders_for_one(self, context: CallbackContext) -> None:
         """Scheduled callback for morning reminders."""
         user_id = context.job.data["user_id"]
+        quiet_days = self._quiet_days_for_nudge(user_id)
+        if quiet_days is None or quiet_days > 2:
+            return
         logger.info(f"[REMINDER] Running scheduled morning reminder for user {user_id}")
         try:
             await self.send_morning_reminders(context, user_id=user_id)
@@ -2615,6 +2618,23 @@ class MessageHandlers:
                                    url: str, user_id: int, user_lang: Language) -> None:
         """Handle message containing a URL."""
         try:
+            if podcast_link_kind(url):
+                podcast = await asyncio.to_thread(self.content_resolve_service.resolve, url)
+                content_id = str(podcast["content_id"])
+                await asyncio.to_thread(self.content_repo.claim_content_owner, content_id, str(user_id))
+                await asyncio.to_thread(self.content_repo.add_user_content, str(user_id), content_id)
+                is_farsi = getattr(user_lang, "value", user_lang) == "fa"
+                label = "باز کردن پادکست" if is_farsi else "Open podcast"
+                heading = "به کتابخانه اضافه شد" if is_farsi else "Saved to Library"
+                reader_url = authenticated_miniapp_url(
+                    self.miniapp_url, user_id, "/podcast", {"content_id": content_id},
+                ) if self.miniapp_url else None
+                await update.message.reply_text(
+                    f"{heading}\n{podcast.get('title') or 'Podcast'}",
+                    reply_markup=mini_app_kb(reader_url, button_text=label) if reader_url else None,
+                )
+                return
+
             # Send acknowledgment
             link_detected_msg = get_message("link_detected", user_lang)
             await update.message.reply_text(link_detected_msg)

@@ -21,7 +21,7 @@ import os
 import random
 import tempfile
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from typing import Optional
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -30,7 +30,9 @@ from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 from repositories.clubs_repo import ClubsRepository
 from repositories.settings_repo import SettingsRepository
 from repositories.actions_repo import ActionsRepository
+from db.postgres_db import dt_from_utc_iso
 from services.club_leaderboard_service import compute_club_leaderboard, resolve_avatar_data_uris
+from services.reminders import days_since_activity, is_checkin_day
 from utils.logger import get_logger
 
 logger = get_logger(__name__)
@@ -247,7 +249,9 @@ class ClubReminderService:
         except (ValueError, AttributeError):
             hh, mm = 21, 0
 
-        now_local = now_utc.replace(tzinfo=ZoneInfo("UTC")).astimezone(ZoneInfo(tz_name))
+        if now_utc.tzinfo is None:
+            now_utc = now_utc.replace(tzinfo=timezone.utc)
+        now_local = now_utc.astimezone(ZoneInfo(tz_name))
         target_minutes = hh * 60 + mm
         current_minutes = now_local.hour * 60 + now_local.minute
         return target_minutes <= current_minutes < target_minutes + 15
@@ -261,8 +265,7 @@ class ClubReminderService:
         State for each sent message is stored in bot_data['club_checkins']
         under (chat_id, message_id) so the callback handler can edit it on tap.
         """
-        now = now_utc or datetime.utcnow()
-        today_str = now.strftime("%Y-%m-%d")
+        now = now_utc or datetime.now(timezone.utc)
 
         clubs = self.clubs_repo.get_active_clubs_with_telegram()
         logger.info("[ClubReminder] Tick — %d club(s) with Telegram groups", len(clubs))
@@ -276,15 +279,14 @@ class ClubReminderService:
             club_id = str(club["club_id"])
             club_name = str(club.get("name") or "Club")
             chat_id = club.get("telegram_chat_id")
-            owner_user_id = str(club.get("owner_user_id") or "")
             reminder_time = str(club.get("reminder_time") or "21:00")
             language = str(club.get("language") or "en")
 
-            # Already sent today?
+            club_tz = resolve_club_timezone(club)
+            club_local_today = local_today_for_timezone(club_tz, now)
+            today_str = club_local_today.isoformat()
             if bot_data["club_reminder_sent"].get(club_id) == today_str:
                 continue
-
-            club_tz = resolve_club_timezone(club)
             if not self._is_reminder_due(reminder_time, club_tz, now):
                 continue
 
@@ -293,9 +295,19 @@ class ClubReminderService:
                 continue
 
             try:
+                last_activity = max(
+                    (at for at in (
+                        dt_from_utc_iso(club.get("telegram_ready_at_utc") or club.get("created_at_utc")),
+                        self.clubs_repo.get_latest_reminder_activity(club_id, chat_id),
+                        bot_data.get("club_last_checkin_response", {}).get(club_id),
+                    ) if at is not None),
+                    default=now,
+                )
+                if not is_checkin_day(days_since_activity(now, last_activity, club_tz)):
+                    continue
                 raw_members = self.clubs_repo.get_club_members_promises(club_id)
             except Exception as exc:
-                logger.exception("[ClubReminder] Failed to fetch members for club %s: %s", club_id, exc)
+                logger.exception("[ClubReminder] Failed to load check-in state for club %s: %s", club_id, exc)
                 continue
 
             if not raw_members:
@@ -310,11 +322,12 @@ class ClubReminderService:
             promise_uuid = next(
                 (m.get("promise_uuid") for m in raw_members if m.get("promise_uuid")), None
             )
-            club_local_today = local_today_for_timezone(club_tz, now)
             checked_in_today = (
                 self.actions_repo.get_today_checkins(promise_uuid, today=club_local_today)
                 if promise_uuid else set()
             )
+            if checked_in_today.issuperset(str(m["user_id"]) for m in raw_members):
+                continue
 
             # Build member state with streak pre-loaded from DB
             members = []

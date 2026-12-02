@@ -20,19 +20,14 @@ try:
 except ImportError:
     TRAFILATURA_AVAILABLE = False
 
-try:
-    import podcastparser
-    PODCASTPARSER_AVAILABLE = True
-except ImportError:
-    PODCASTPARSER_AVAILABLE = False
-
+from services.podcast_sources import describe_podcast, podcast_link_kind
 from utils.logger import get_logger
 
 logger = get_logger(__name__)
 
 # URL pattern for detection
 URL_PATTERN = re.compile(
-    r'http[s]?://(?:[a-zA-Z]|[0-9]|[$-_@.&+]|[!*\\(\\),]|(?:%[0-9a-fA-F][0-9a-fA-F]))+'
+    r'http[s]?://(?:[a-zA-Z]|[0-9]|[#$-_@.&+]|[!*\\(\\),]|(?:%[0-9a-fA-F][0-9a-fA-F]))+'
 )
 
 
@@ -59,8 +54,7 @@ class ContentService:
         if 'youtube.com' in domain or 'youtu.be' in domain:
             return 'youtube'
         
-        # Podcast platforms
-        if any(p in domain for p in ['spotify.com', 'apple.com/podcasts', 'podcasts.google.com', 'anchor.fm']):
+        if podcast_link_kind(url):
             return 'podcast'
         
         # Substack article (has /p/ in path)
@@ -83,7 +77,7 @@ class ContentService:
         """
         try:
             url_type = self.detect_url_type(url)
-            logger.info(f"Processing {url_type} link: {url}")
+            logger.info("Processing %s link", url_type)
             
             if url_type == 'youtube':
                 return self._process_youtube(url)
@@ -438,131 +432,11 @@ class ContentService:
             }
     
     def _process_podcast(self, url: str) -> Dict[str, any]:
-        """Extract metadata from podcast URL."""
         try:
-            # Try to find RSS feed URL if this is a podcast platform page
-            # For Spotify, Apple Podcasts, etc., we might need to extract RSS feed URL first
-            rss_url = None
-            
-            # Check if URL is already an RSS feed
-            if url.endswith('.xml') or 'rss' in url.lower() or 'feed' in url.lower():
-                rss_url = url
-            else:
-                # Try to find RSS feed link on the page
-                try:
-                    response = self.session.get(url, timeout=10)
-                    response.raise_for_status()
-                    soup = BeautifulSoup(response.text, 'html.parser')
-                    
-                    # Look for RSS feed links
-                    rss_link = soup.find('link', type='application/rss+xml') or \
-                              soup.find('link', type='application/atom+xml') or \
-                              soup.find('a', href=re.compile(r'\.(rss|xml|feed)'))
-                    
-                    if rss_link:
-                        rss_url = rss_link.get('href') or rss_link.get('href')
-                        if rss_url and not rss_url.startswith('http'):
-                            from urllib.parse import urljoin
-                            rss_url = urljoin(url, rss_url)
-                except Exception as e:
-                    logger.debug(f"Could not find RSS feed for {url}: {str(e)}")
-            
-            # If we have an RSS feed URL, use podcastparser
-            if rss_url and PODCASTPARSER_AVAILABLE:
-                try:
-                    feed_response = self.session.get(rss_url, timeout=10)
-                    feed_response.raise_for_status()
-                    
-                    # podcastparser.parse expects a file-like object
-                    import io
-                    feed_file = io.BytesIO(feed_response.content)
-                    feed = podcastparser.parse(rss_url, feed_file)
-                    
-                    if feed:
-                        title = feed.get('title', 'Podcast')
-                        description = feed.get('description', '')
-                        
-                        # Try to find the specific episode if URL points to one
-                        episodes = feed.get('episodes', [])
-                        episode = None
-                        if episodes:
-                            # Try to match URL with episode
-                            for ep in episodes:
-                                if url in ep.get('link', '') or url in ep.get('enclosures', [{}])[0].get('url', ''):
-                                    episode = ep
-                                    break
-                            
-                            # If no match, use latest episode
-                            if not episode and episodes:
-                                episode = episodes[0]
-                        
-                        if episode:
-                            title = episode.get('title', title)
-                            description = episode.get('description', description)
-                            duration_seconds = episode.get('total_time', 0)
-                            duration_hours = duration_seconds / 3600.0 if duration_seconds else None
-                        else:
-                            duration_hours = None
-                        
-                        return {
-                            'title': title[:200],
-                            'description': description[:500] if description else 'Podcast episode',
-                            'duration': duration_hours,
-                            'url': url,
-                            'type': 'podcast',
-                            'metadata': {
-                                'feed_title': feed.get('title'),
-                                'episode_count': len(episodes) if episodes else 0
-                            }
-                        }
-                except Exception as e:
-                    logger.warning(f"Podcastparser failed for {rss_url}: {str(e)}, falling back to HTML parsing")
-            
-            # Fallback to HTML parsing (for podcast platform pages)
-            response = self.session.get(url, timeout=10)
-            response.raise_for_status()
-            
-            soup = BeautifulSoup(response.text, 'html.parser')
-            
-            # Try to get title
-            title = None
-            for tag in ['og:title', 'twitter:title']:
-                meta = soup.find('meta', property=tag) or soup.find('meta', attrs={'name': tag})
-                if meta:
-                    title = meta.get('content', '')
-                    break
-            
-            if not title:
-                title_tag = soup.find('title')
-                title = title_tag.get_text(strip=True) if title_tag else 'Podcast'
-            
-            # Try to get description
-            description = None
-            for tag in ['og:description', 'twitter:description']:
-                meta = soup.find('meta', property=tag) or soup.find('meta', attrs={'name': tag})
-                if meta:
-                    description = meta.get('content', '')
-                    break
-            
-            # For podcasts, duration might be in metadata or we estimate
-            duration = None
-            
+            return {"type": "podcast", "url": url, **describe_podcast(url)}
+        except Exception as exc:
+            logger.info("Podcast lookup failed: %s", type(exc).__name__)
             return {
-                'title': title[:200],
-                'description': description[:500] if description else 'Podcast episode',
-                'duration': duration,
-                'url': url,
-                'type': 'podcast',
-                'metadata': {}
-            }
-        
-        except Exception as e:
-            logger.error(f"Error processing podcast URL {url}: {str(e)}")
-            return {
-                'title': 'Podcast',
-                'description': f'Unable to fetch podcast information: {str(e)}',
-                'duration': None,
-                'url': url,
-                'type': 'podcast',
-                'metadata': {}
+                "type": "podcast", "url": url, "title": "Podcast",
+                "metadata": {"source_unavailable": True},
             }

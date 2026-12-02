@@ -116,7 +116,7 @@ def _club_teacher_for_content(content: Dict[str, Any]) -> Optional[str]:
 
 
 @router.post("/content/resolve")
-async def resolve_content(
+def resolve_content(
     body: ResolveContentRequest,
     user_id: int = Depends(get_current_user),
 ) -> Dict[str, Any]:
@@ -131,6 +131,11 @@ async def resolve_content(
             refreshed = repo.get_content_by_id(content_id)
             if refreshed:
                 refreshed["content_id"] = content_id
+                if body.save_podcast and refreshed.get("provider") == "podcast":
+                    # The caller pasted the source URL. Save their own copy
+                    # of the bookmark even when another listener saved it first.
+                    repo.add_user_content(str(user_id), content_id)
+                    refreshed["podcast_saved"] = True
                 return refreshed
         return row
     except ValueError as e:
@@ -269,6 +274,8 @@ async def get_my_contents(
             item["metadata_json"] = m if isinstance(m, dict) else {}
         level, item["description"] = separate_level(
             item.get("description"), (item.get("metadata_json") or {}).get("level"))
+        if item.get("provider") == "podcast":
+            item["has_subtitles"] = bool((item.get("metadata_json") or {}).get("transcript_url"))
         if level:
             item["metadata_json"] = {**(item.get("metadata_json") or {}), "level": level}
         items.append(item)
@@ -454,6 +461,40 @@ async def get_youtube_transcript_by_video(
     return _transcript_for_video(video_id)
 
 
+@router.post("/youtube/{video_id}/summary")
+def summarize_video_transcript(
+    video_id: str,
+    language: Literal["en", "fa", "fr"] = "en",
+    content_id: str | None = None,
+    user_id: int = Depends(get_current_user),
+):
+    from repositories.video_transcript_repo import VideoTranscriptRepository
+    from services.video_summary import build_video_summary
+    from utils.youtube_utils import extract_video_id
+
+    if not re.fullmatch(r"[a-zA-Z0-9_-]{11}", video_id):
+        raise HTTPException(400, "Invalid video ID")
+    repo = get_content_repo()
+    item = (
+        repo.get_content_by_id(content_id) if content_id
+        else repo.get_content_by_canonical_url(f"https://www.youtube.com/watch?v={video_id}")
+    )
+    if not item or item.get("provider") != "youtube" or (
+        extract_video_id(item.get("canonical_url") or "") != video_id
+    ) or not repo.can_access_content(str(user_id), item["id"]):
+        raise HTTPException(404, "Video not found")
+    transcript = VideoTranscriptRepository().get(video_id)
+    if not transcript or not transcript.get("cues"):
+        return {"summary": None}
+    if not transcript.get("title"):
+        transcript["title"] = item.get("title")
+    try:
+        return {"summary": build_video_summary(item["id"], language, transcript)}
+    except Exception as exc:
+        logger.info("Video summary generation failed: %s", type(exc).__name__)
+        raise HTTPException(503, "Video summary unavailable") from exc
+
+
 @router.patch("/user-content/{content_id}")
 async def update_user_content(
     content_id: str,
@@ -473,6 +514,65 @@ async def update_user_content(
         rating=body.rating,
     )
     return {"content_id": content_id, "updated": True}
+
+
+def _podcast_item(content_id: str, user_id: int, club_id: str | None = None):
+    if club_id:
+        _require_club_share(content_id, club_id, str(user_id))
+    repo = get_content_repo()
+    content = repo.get_content_by_id(content_id)
+    if not content or content.get("provider") != "podcast" or not repo.can_access_content(str(user_id), content_id):
+        raise HTTPException(404, "Podcast not found")
+    return repo, content
+
+
+@router.get("/content/{content_id}/podcast")
+def open_podcast(content_id: str, club_id: str | None = None, user_id: int = Depends(get_current_user)):
+    from services.podcast_sources import public_https_url
+
+    repo, item = _podcast_item(content_id, user_id, club_id)
+    saved = repo.get_user_content(str(user_id), content_id)
+    if not saved:
+        repo.add_user_content(str(user_id), content_id)
+        saved = {}
+    metadata = item.get("metadata_json") or {}
+    return {
+        "title": item.get("title"),
+        "show": item.get("author_channel"),
+        "audio_url": public_https_url(metadata.get("audio_url") or ""),
+        "source_url": public_https_url(metadata.get("episode_url") or item.get("original_url") or ""),
+        "share_url": item.get("canonical_url"),
+        "has_transcript": bool(metadata.get("transcript_url")),
+        "last_position": saved.get("last_position") if saved.get("position_unit") == "seconds" else None,
+    }
+
+
+@router.get("/content/{content_id}/podcast/transcript")
+def get_podcast_transcript(
+    content_id: str, club_id: str | None = None, user_id: int = Depends(get_current_user),
+):
+    from services.podcast_sources import podcast_transcript
+
+    _, item = _podcast_item(content_id, user_id, club_id)
+    url = (item.get("metadata_json") or {}).get("transcript_url")
+    try:
+        return {"cues": podcast_transcript(url) if url else []}
+    except Exception as exc:
+        logger.info("Podcast transcript fetch failed: %s", type(exc).__name__)
+        raise HTTPException(502, "Publisher transcript unavailable") from exc
+
+
+class PodcastPositionRequest(BaseModel):
+    seconds: float = Field(ge=0, le=604800)
+
+
+@router.patch("/content/{content_id}/podcast/position")
+def save_podcast_position(content_id: str, body: PodcastPositionRequest, user_id: int = Depends(get_current_user)):
+    repo, item = _podcast_item(content_id, user_id)
+    if not (item.get("metadata_json") or {}).get("audio_url") or not repo.get_user_content(str(user_id), content_id):
+        raise HTTPException(404, "Saved podcast not found")
+    repo.update_user_content_progress(str(user_id), content_id, last_position=body.seconds, position_unit="seconds")
+    return {"saved": True}
 
 
 @router.get("/content/{content_id}/thumbnail")
@@ -544,6 +644,8 @@ async def get_pdf_content_open(
 
     storage = get_object_storage_service()
     if str(storage_uri).startswith("local://"):
+        if not storage.resolve_local_storage_uri(storage_uri).is_file():
+            raise HTTPException(status_code=404, detail="PDF file missing on server")
         pdf_url = storage.build_local_file_url(content_id=content_id, asset_id=str(asset["id"]))
         expires_at = (datetime.now(timezone.utc) + timedelta(seconds=storage.presign_ttl)).isoformat()
     else:
@@ -574,6 +676,8 @@ async def get_pdf_content_open(
         "expires_at": expires_at,
         "last_position": uc.get("last_position"),
         "progress_ratio": read_progress_ratio,
+        "bucket_count": bucket_count,
+        "buckets": buckets,
         "title": (content or {}).get("title"),
         "language": (content or {}).get("language"),
         "club_id": club_id or ((content or {}).get("club_id") if teacher_id else None),

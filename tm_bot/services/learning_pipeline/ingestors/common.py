@@ -125,7 +125,7 @@ def _parse_vtt_timestamp_pair(line: str) -> tuple[int | None, int | None]:
 
 
 def _parse_vtt_timestamp(value: str) -> int | None:
-    match = re.match(r"(?:(\d+):)?(\d+):(\d+)\.(\d+)", value.strip())
+    match = re.match(r"(?:(\d+):)?(\d+):(\d+)[.,](\d{3})(?:\s|$)", value.strip())
     if not match:
         return None
     h = int(match.group(1) or 0)

@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from sqlalchemy import text
 
 from db.postgres_db import get_db_session, utc_now_iso, dt_from_utc_iso, dt_to_utc_iso
@@ -40,6 +42,19 @@ class SettingsRepository:
             username=row["username"],
             last_seen=dt_from_utc_iso(row["last_seen_utc"]) if row["last_seen_utc"] else None,
         )
+
+    def get_reminder_activity(self, user_id: int) -> tuple[str | None, datetime | None]:
+        """Include reading and viewing activity from the standalone players."""
+        with get_db_session() as session:
+            row = session.execute(text("""
+                SELECT u.timezone, GREATEST(
+                    CAST(u.last_seen_utc AS timestamptz),
+                    (SELECT MAX(CAST(uc.last_interaction_at AS timestamptz))
+                     FROM user_content uc WHERE uc.user_id = u.user_id)
+                ) AS last_activity
+                FROM users u WHERE u.user_id = :user_id
+            """), {"user_id": str(user_id)}).mappings().one_or_none()
+        return (row["timezone"], row["last_activity"]) if row else (None, None)
 
     def mark_chat_not_found(self, user_id: int) -> None:
         """Mark this user's chat as unreachable by setting timezone to 'DISABLED'.

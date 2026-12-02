@@ -20,9 +20,9 @@ export function safeLoginReturnTo(input: string | null, origin: string): string 
     const url = new URL(input, origin);
     if (url.origin !== origin || url.hash) return null;
     if (/^\/plan-sessions\/\d+\/complete$/.test(url.pathname)) return url.pathname;
-    if (url.pathname !== '/youtube-watch' && url.pathname !== '/pdf-reader') return null;
+    if (!['/youtube-watch', '/pdf-reader', '/podcast'].includes(url.pathname)) return null;
     if (url.pathname === '/youtube-watch' && !/^[A-Za-z0-9_-]{11}$/.test(url.searchParams.get('video_id') || '')) return null;
-    if (url.pathname === '/pdf-reader' && !url.searchParams.get('content_id')) return null;
+    if (url.pathname !== '/youtube-watch' && !url.searchParams.get('content_id')) return null;
     const query = new URLSearchParams();
     for (const key of ['video_id', 'content_id', 'club_id', 'lang', 'start', 'word', 'pid']) {
       const value = url.searchParams.get(key);

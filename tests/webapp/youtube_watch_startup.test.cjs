@@ -18,9 +18,9 @@ async function openViewer(t, options = {}) {
   await page.clock.pauseAt(new Date('2026-09-24T12:00:01Z'));
   await page.addInitScript(options => {
     if (!options.guest && !options.freshBrowser) localStorage.setItem('telegram_auth_token', 'test-session');
-    if (options.telegram) window.Telegram = {WebApp: {initData: 'current-telegram-account',
-      ready() {}, expand() {}, MainButton: {hide() {}}, onEvent() {}}};
-  }, {guest: !!options.guest, telegram: !!options.telegram, freshBrowser: !!options.freshBrowser});
+    if (options.telegram) window.Telegram = {WebApp: {initData: 'current-telegram-account', platform: options.telegramPlatform,
+      ready() {}, expand() {}, MainButton: {hide() {}}, onEvent() {}, requestFullscreen() {}, exitFullscreen() {}}};
+  }, {guest: !!options.guest, telegram: !!options.telegram, telegramPlatform: options.telegramPlatform, freshBrowser: !!options.freshBrowser});
   await page.route('**/*', async route => {
     const url = new URL(route.request().url());
     if (url.pathname === '/youtube-watch') return route.fulfill({contentType: 'text/html', body: html});
@@ -37,6 +37,9 @@ async function openViewer(t, options = {}) {
       transcriptRequests++;
       const result = options.transcript ? options.transcript(transcriptRequests) : {available: false, status: 'unavailable'};
       return route.fulfill({status: result.httpStatus || 200, json: result});
+    }
+    if (url.pathname.endsWith('/summary') && options.summary) {
+      return route.fulfill({json: options.summary(route.request(), url)});
     }
     if (url.pathname.endsWith('/report_stats')) {
       reports.push(route.request().postDataJSON().stats);
@@ -269,7 +272,7 @@ test('transcript text size persists on this device without closing the panel', a
   const settings = page.getByRole('button', {name: 'تنظیمات زیرنویس'});
   const slider = page.getByRole('slider', {name: 'اندازهٔ متن زیرنویس'});
   const cueText = page.locator('.transcript-text');
-  await expect(cueText).toHaveCSS('font-size', '13px');
+  await expect(cueText).toHaveCSS('font-size', '15px');
   await expect(slider).toBeHidden();
   assert.equal(await page.evaluate(() => {
     const title = document.getElementById('transcriptTitle');
@@ -295,6 +298,70 @@ test('transcript text size persists on this device without closing the panel', a
   await settings.click();
   await expect(slider).toHaveValue('28');
   await expect(cueText).toHaveCSS('font-size', '28px');
+});
+
+test('automatic caption fragments read together and a Persian summary is loaded once', async t => {
+  let summaryCalls = 0;
+  const {page} = await openViewer(t, {
+    lang: 'fa',
+    mobile: true,
+    transcript: () => ({available: true, source: 'automatic', language: 'fr', cues: [
+      {start: 0, end: 2, text: 'Le sujet de cette'},
+      {start: 2, end: 3, text: 'vidéo est la lecture.'},
+      {start: 3, end: 5, text: 'Une autre phrase.'},
+    ]}),
+    summary: (request, url) => {
+      ++summaryCalls;
+      assert.equal(request.method(), 'POST');
+      assert.equal(url.searchParams.get('language'), 'fa');
+      return {summary: 'این ویدیو دربارهٔ مطالعه است.'};
+    },
+  });
+  const summary = page.getByText('خلاصهٔ ویدیو', {exact: true});
+  await expect(summary).toBeVisible();
+  await expect(page.locator('.transcript-cue')).toHaveCount(2);
+  await expect(page.locator('.transcript-text').first()).toHaveText('Le sujet de cette vidéo est la lecture.');
+  await installPlayer(page);
+  await page.locator('.transcript-text > span').nth(1).dispatchEvent('click');
+  assert.deepEqual(await page.evaluate(() => window.seekCalls), [2]);
+  assert.equal(summaryCalls, 0);
+  await summary.click();
+  await expect(page.locator('#videoSummaryText')).toHaveText('این ویدیو دربارهٔ مطالعه است.');
+  await summary.click();
+  await summary.click();
+  assert.equal(summaryCalls, 1);
+});
+
+test('landscape captions follow playback without covering YouTube and remember their toggle', async t => {
+  const {page} = await openViewer(t, {telegram: true, telegramPlatform: 'android', mobile: true, transcript: () => ({
+    available: true, language: 'fa', cues: [{start: 1, end: 3, text: 'این یک نمونه است'}]
+  })});
+  const frame = page.locator('#yt');
+  const strip = page.locator('#watchCaptions');
+  const line = page.locator('#watchCaptionLine');
+  const toggle = page.getByRole('button', {name: 'Xaana captions'});
+  await expect(strip).toBeHidden();
+  await installPlayer(page);
+  await page.setViewportSize({width: 844, height: 390});
+  await expect(strip).toBeVisible();
+  assert.ok((await strip.boundingBox()).y >= (await page.locator('.video-wrap').boundingBox()).y + (await frame.boundingBox()).height - 1);
+  const playerSource = await frame.getAttribute('src');
+  await page.evaluate(() => { window.testTime = 2; });
+  await page.clock.runFor(250);
+  await expect(line).toHaveText('این یک نمونه است');
+  await expect(line).toHaveCSS('direction', 'rtl');
+  await toggle.click();
+  await expect(line).toBeHidden();
+  await expect(frame).toHaveAttribute('src', playerSource);
+  await page.reload();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await toggle.click();
+  await installPlayer(page);
+  await page.evaluate(() => { window.testTime = 4; });
+  await page.clock.runFor(250);
+  await expect(line).toBeEmpty();
+  await page.setViewportSize({width: 390, height: 844});
+  await expect(strip).toBeHidden();
 });
 
 test('pending subtitles turn into interactive cues without playing the video', async t => {

@@ -72,6 +72,8 @@ export function ContentCard({ item, onClick, onPlan, onShare, onArchive, onResto
   const buckets = item.buckets ?? [];
   const bucketCount = item.bucket_count ?? 120;
   const source = item.author_channel || (provider === 'youtube' ? 'YouTube' : provider);
+  const isPodcast = provider === 'podcast';
+  const podcastResume = isPodcast ? formatDuration(item.last_position) : '';
   const thumbnailUrl = item.thumbnail_url || generatedThumbnailUrl;
   const pdfCoverTitle = title
     .replace(/\.pdf$/i, '')
@@ -258,7 +260,7 @@ export function ContentCard({ item, onClick, onPlan, onShare, onArchive, onResto
           <div className="content-card-body">
             <div className="content-card-meta-row">
               <ContentMetadataBadges language={item.language} subject={!item.language ? t('myContents.unknownLanguage') : null} level={level} duration={durationLabel}
-                subtitles={item.has_subtitles && displayType === 'video'} />
+                subtitles={item.has_subtitles && (displayType === 'video' || isPodcast)} />
               {item.club_names?.map((club, index) => <span className="content-card-club-badge" key={`${item.club_ids?.[index] || club}`}><UsersRound size={12} aria-hidden="true" /><span>{club}</span></span>)}
               {!isYouTubeVideo && displayType !== 'pdf' && <span className={`content-card-type content-card-type--${displayType}`}>
                 <TypeIcon type={displayType} />{t(`content.types.${displayType}`)}
@@ -267,15 +269,21 @@ export function ContentCard({ item, onClick, onPlan, onShare, onArchive, onResto
             <h3 className="content-card-title">{title}</h3>
             {(usefulDescription || publishedLabel) && <p className="content-card-description" dir="auto">{usefulDescription || publishedLabel}</p>}
             <div className="content-card-subtitle">
-              <span>{source}</span>
-              <span>{t('content.progressRead', { percent: Math.round(progressRatio * 100) })}</span>
+              <span>{isPodcast && !item.author_channel ? t('podcast.title') : source}</span>
+              {isPodcast ? (
+                podcastResume && <span>{t('podcast.resumeAt', { time: podcastResume })}</span>
+              ) : (
+                <span>{t(displayType === 'video' ? 'content.progressWatched' : 'content.progressRead', {
+                  percent: Math.round(progressRatio * 100),
+                })}</span>
+              )}
             </div>
-            <HeatmapBar
+            {!isPodcast && <HeatmapBar
               data={{ bucket_count: bucketCount, buckets }}
               markerRatio={markerRatio}
-              ariaLabel={t('content.readCoverageTimeline')}
+              ariaLabel={t(displayType === 'video' ? 'content.watchCoverageTimeline' : 'content.readCoverageTimeline')}
               className="content-card-timeline"
-            />
+            />}
           </div>
         </article>
       </div>

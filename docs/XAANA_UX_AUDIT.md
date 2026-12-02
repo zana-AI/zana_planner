@@ -1,0 +1,58 @@
+# Xaana UX and media audit
+
+2 December 2026 · Production baseline `ab50cb0`
+
+## What users are doing
+
+- Production had 188 visible numeric account records. Three showed activity in the last seven days and five in the last 30 days, using the later of account activity and Library interaction. Two accounts recorded YouTube playback and one recorded PDF reading during the month.
+- The production bot logged 70 nightly personal prompts and 28 club reminders over seven days. The database had one enabled per-promise reminder. The automatic prompts account for most of the reminder volume we can substantiate.
+- The catalog had 346 YouTube videos, 73 cached transcripts and 15 PDF entries. There were 185 PDF highlights. The 21 PDF source versions averaged 9.4 MiB and the largest was 127 MiB.
+
+## Production repairs
+
+- Seven PDF Library entries pointed to missing files. Telegram still held their original bytes. All seven files were restored at their existing paths and verified against their recorded SHA-256 checksums. All 15 PDF entries now have their latest file available.
+- The local classifier filled 13 blank language labels. Eight were English, three Persian and two French. The two existing labels were preserved.
+
+## Changes in this branch
+
+| Area | Finding | Change |
+|---|---|---|
+| Reminders | The morning and nightly jobs ran daily regardless of activity. Clubs also sent a daily card even when members had already checked in. | Resume the usual personal schedule when the user returns. During inactivity, keep daily prompts through day 2, then send one evening prompt on days 4, 6, 9, 12, 16 and weekly after that. Clubs use the same cadence based on local days, with group activity and check-ins resetting it. A club with every member checked in skips the automatic prompt. Explicitly scheduled reminders use their original cadence. |
+| PDF opening | The reader fetched the entire file and waited for highlights before showing the page. A late highlight response could leave the first page blank until a page turn. | Load PDF.js only on the reader route. Request byte ranges for local files and load highlights independently. Include the existing coverage buckets in the open response. Show a recovery message for missing files. |
+| PDF language | Telegram uploads omitted the document language, which made the Library filter less useful. | Sample selectable text locally on upload, with the PDF language tag as a fallback. The existing Library language labels and filters pick up the result. The reusable backfill script defaults to a dry run and fills blanks when applied. |
+| YouTube captions | Only 443 of 2,983 automatic cues in the public sample ended with sentence punctuation, compared with 123 of 212 manual cues. | Group short neighboring automatic cues until a sentence boundary, gap or length limit. Each fragment keeps its own seek time and vocabulary context. The default transcript text is 15 px, with the existing viewer setting available. |
+| YouTube summary | The existing learning pipeline had no cached summary artifacts in production and the player had no summary entry point. | Show an expandable three- or four-sentence summary from cached captions. The first open requests it in the viewer’s language and later opens reuse the saved result for that caption revision. The application uses its configured model provider. |
+| Library and podcasts | The Library treated video and audio progress as reading and gave ambiguous instructions about adding PDFs. | Clarify the Telegram upload path, label the link field and report errors in the form. Show watched progress for video and a resume time for podcasts. Paste a public RSS feed, direct HTTPS audio link or resolvable Apple Podcasts link in the Library or Telegram. The native player has timed captions when the publisher supplies VTT or SRT, caption seeking, resume and existing club sharing. |
+
+The app’s initial JavaScript bundle fell from 456 kB to 287 kB compressed. On a cold Chromium mobile-sized viewport with 80 ms simulated latency and 2 MB/s throughput, a 24.2 MiB synthetic file reached usable reader controls in 3.3 seconds, compared with 17.2 seconds before the change. The revised reader received about 0.74 MiB of PDF bytes by then. The old reader waited for the full file and needed a page turn to display text in this fixture. Actual timings depend on PDF structure, device and connection. [PDF.js loading options](https://mozilla.github.io/pdf.js/api/draft/api.js.html)
+
+The two interfaces use the same small set of checks for the changes in this branch. Controls have accessible names, loading and error text is announced, and caption rows support keyboard activation and right-to-left text. This was a targeted QA pass across the Library, Explore and media readers. [WCAG 2.2](https://www.w3.org/TR/wcag/)
+
+## Provider findings
+
+| Source | Evidence | Integration decision |
+|---|---|---|
+| Public podcast RSS and Apple Podcasts | The RSS enclosure is the publisher’s audio. A Podcasting 2.0 transcript tag can point to VTT or SRT. A live Apple episode link resolved to the exact publisher GUID in a public feed. | The first version plays publisher audio. A show feed selects its first playable entry in publisher order. An Apple episode falls back to its original page whenever there is no exact match. [Apple RSS requirements](https://podcasters.apple.com/support/823-podcast-requirements) · [Apple lookup](https://performance-partners.apple.com/search-api) · [Podcasting 2.0 captions](https://podcasting2.org/docs/guides/how-to-add-transcripts-to-your-podcast) |
+| Spotify and Castbox | Spotify’s embedded episode player exposes seek and playback updates. Its terms restrict derived listening and user metrics. Castbox documents show and episode embeds. | Keep these links usable through their source pages. For synchronized captions and Xaana progress, prefer a matching public publisher feed. [Spotify iframe API](https://developer.spotify.com/documentation/embeds/references/iframe-api) · [Spotify policy](https://developer.spotify.com/policy) · [Castbox embeds](https://helpcenter.castbox.fm/portal/en/kb/articles/how-to-custom) |
+| Vimeo | The Player SDK exposes playback time, seeking and active caption cues. Downloading complete transcripts via the Vimeo API requires an owner token. | Pilot playback and a transcript panel with a clip and caption file we have permission to use. [Player SDK](https://developer.vimeo.com/player/sdk/reference) · [Transcript access](https://help.vimeo.com/hc/en-us/articles/17480150130833-How-to-access-and-download-video-transcripts-via-API) |
+| Dailymotion | The Web SDK exposes time, seek and subtitle availability. Dailymotion documents a subtitle resource with a download URL. | Verify the relevant account scopes and a captioned clip before promising full transcript access. [Player methods](https://developers.dailymotion.com/reference/web-sdk-player-methods) · [Player events](https://developers.dailymotion.com/reference/web-sdk-player-events) · [Subtitle reference](https://developers.dailymotion.com/me/v0/reference/subtitles-reference) |
+| Aparat | Aparat documents embeds and publisher SRT upload. Its example embed returned HTTP 200 in the test. The browser probe did not establish playback control or readable caption data. | Use a known, captioned clip to check documented position and caption access for the Persian pilot. [Embeds](https://aparat.blog/what-is-embed/) · [Subtitle upload](https://aparat.blog/how-to-create-subtitles/) |
+| Namasha and Tamasha | Public sample video pages and embeds were reachable. Each embed offered a working play control in Chromium. The parent page saw no messages from either sample during the brief probe. | Treat these as playback-only candidates until the providers expose stable seeking, progress events and subtitle access. [Namasha](https://www.namasha.com/) · [Tamasha](https://tamasha.com/) |
+| PeerTube | The supported embed API exposes position, seeking and available caption tracks. | A candidate for the first reusable video integration with a publisher who enables captions. [PeerTube Embed API](https://docs.joinpeertube.org/api/embed-player) |
+| Google Books | The documented preview loaded for the sample ISBN in Chromium. Available previews have page and navigation methods. | Offer previews by ISBN or volume ID as a distinct source. Keep uploaded documents in Xaana’s PDF reader with their existing highlights. [Embedded Viewer guide](https://developers.google.com/books/docs/viewer/developers_guide) · [Viewer reference](https://developers.google.com/books/docs/viewer/reference) |
+| Fidibo | The public site returned 403 from the test environment. Public documentation for an embedded reader or a reading-position API could not be verified. | Use store links and pursue publisher or platform access for an in-app reader. [Fidibo](https://fidibo.com/) |
+| EPUB | EPUB 3 supports reflowable content. EPUB CFI addresses text locations even when the layout changes. | Pilot authorized EPUB files with a sandboxed renderer, Persian right-to-left navigation, saved CFI and highlights. Evaluate epub.js and Foliate on the same fixtures before choosing one. [EPUB 3.3 reading systems](https://www.w3.org/TR/epub-rs-33/) · [EPUB CFI](https://w3c.github.io/epub-specs/epub33/epubcfi/index.html) · [epub.js](https://github.com/futurepress/epub.js) · [Foliate](https://github.com/johnfactotum/foliate-js) |
+
+## Next work
+
+1. Measure open times on an actual Telegram phone after rollout and include the shared PDF storage volume in restore checks.
+2. Try the podcast flow with a few publishers that offer timed Persian, French and English captions. Add an episode picker and a listening coverage measure once those feeds work reliably. Keep the saved playback position, coverage of distinct sections and listening time as separate values.
+3. Use existing caption timestamps for improved readability. For possible speech-recognition corrections, evaluate against the audio on a small multilingual sample. Keep the original cues and timestamps available and review suggested changes before exposing a corrected transcript to learners.
+4. Evaluate PeerTube or an authorized Vimeo clip for playback plus captions. Run an Aparat pilot in parallel when a supported caption and player interface can be established. Add EPUB as a reading source using the existing Library.
+5. Review the current YouTube use of persistent watch segments with the applicable API policies before expanding cross-provider viewing analytics. The documented rules address consent and derived metrics. [YouTube API policy guide](https://developers.google.com/youtube/terms/developer-policies-guide)
+
+## Verification
+
+- Inspected production with read-only SQL, counted delivery logs and ran a PDF-language dry run before applying the labels. The seven asset restores and 13 blank label updates are live. Production code remains on `ab50cb0`.
+- Chromium tests exercised Library import, podcast seeking and resume, YouTube caption grouping and summary language, and PDF page turns. The OpenAI test used one public French transcript with 154 cues and returned a Persian summary in 3.8 seconds using 1,679 input tokens and 180 output tokens.
+- The frontend build and 32 focused Node tests passed. The wider offline Python suite had 589 passes, 14 skips, 21 failures and one collection error. The same 21 failures and collection error were present in the untouched baseline. Focused Python checks cover reminder timing, PDF language and byte ranges, authorized podcast access, exact Apple episode matching and summary caching.

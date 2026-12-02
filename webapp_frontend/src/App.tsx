@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { useState, useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useSearchParams } from 'react-router-dom';
+import { lazy, Suspense, useState, useEffect } from 'react';
 import { useTelegramWebApp, getDevInitData } from './hooks/useTelegramWebApp';
 import { useTimezoneDetection } from './hooks/useTimezoneDetection';
 import { useServerLanguageSync } from './i18n/useServerLanguageSync';
@@ -14,7 +14,6 @@ import { ClubDetailPage } from './pages/ClubDetailPage';
 import { ClubProfilePage } from './pages/ClubProfilePage';
 import { FocusPage } from './pages/FocusPage';
 import { MyContentsPage } from './pages/MyContentsPage';
-import { PdfReaderPage } from './pages/PdfReaderPage';
 import { ChallengesPage } from './pages/ChallengesPage';
 import { FlashcardsPage } from './pages/FlashcardsPage';
 import { DecksPage } from './pages/DecksPage';
@@ -37,6 +36,33 @@ import { TermsPage } from './pages/TermsPage';
 import { UserDetailPage } from './pages/UserDetailPage';
 import { ClubReaderLaunch } from './components/ClubReaderLaunch';
 import { MINIAPP_START_PARAM } from './utils/miniAppStart';
+
+const PdfReaderPage = lazy(() => import('./pages/PdfReaderPage').then(
+  (module) => ({ default: module.PdfReaderPage }),
+));
+const PodcastPage = lazy(() => import('./pages/PodcastPage').then(
+  (module) => ({ default: module.PodcastPage }),
+));
+
+function MediaLoginRedirect() {
+  const location = useLocation();
+  useEffect(() => {
+    window.location.replace(`/login?return_to=${encodeURIComponent(location.pathname + location.search)}`);
+  }, [location.pathname, location.search]);
+  return null;
+}
+
+function PodcastRoute() {
+  const [params] = useSearchParams();
+  const { t } = useTranslation();
+  const contentId = params.get('content_id') || '';
+  const clubId = params.get('club_id') || undefined;
+  return (
+    <Suspense fallback={<div className="loading" role="status">{t('common.loading')}</div>}>
+      <PodcastPage key={`${contentId}:${clubId || ''}`} contentId={contentId} clubId={clubId} />
+    </Suspense>
+  );
+}
 
 // Handles channel-post deep links (?startapp=<source_key>) — must live inside the Router.
 function ChallengeDeepLinkRouter({ enabled }: { enabled: boolean }) {
@@ -312,13 +338,17 @@ function MainApp() {
           path="/pdf-reader"
           element={
             isAuthenticated ? (
-              <PdfReaderPage />
+              <Suspense fallback={<div className="pdf-reader-empty" role="status">{t('pdfReader.loadingPdf')}</div>}>
+                <PdfReaderPage />
+              </Suspense>
             ) : (
-              <Navigate to="/" replace />
+              <MediaLoginRedirect />
             )
           }
         />
         
+        <Route path="/podcast" element={isAuthenticated ? <PodcastRoute /> : <MediaLoginRedirect />} />
+
         {/* Home Page - shown when not authenticated */}
         <Route 
           path="/" 

@@ -79,6 +79,7 @@ class ContentResolveService:
         url_type = link_meta.get("type") or "other"
         provider = url_type
         content_type = _type_to_content_type(url_type)
+        canonical = link_meta.get("canonical_url") or canonical
 
         title = link_meta.get("title")
         description = (link_meta.get("description") or "")[:2000]

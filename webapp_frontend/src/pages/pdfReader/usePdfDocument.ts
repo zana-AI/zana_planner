@@ -1,45 +1,47 @@
 import { useEffect, useState, type MutableRefObject } from 'react';
 import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
 import pdfWorkerUrl from 'pdfjs-dist/legacy/build/pdf.worker.mjs?url';
+import { apiClient } from '../../api/client';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 interface UsePdfDocumentOptions {
-  pdfBytes: Uint8Array | null;
+  pdfUrl: string;
   resumeRatioRef: MutableRefObject<number>;
   pendingScrollFractionRef: MutableRefObject<number | null>;
-  setError: (message: string) => void;
 }
 
 const clampRatio = (ratio: number) => Math.max(0, Math.min(1, ratio));
 
 export function usePdfDocument({
-  pdfBytes,
+  pdfUrl,
   resumeRatioRef,
   pendingScrollFractionRef,
-  setError,
 }: UsePdfDocumentOptions) {
   const [pdfDoc, setPdfDoc] = useState<pdfjsLib.PDFDocumentProxy | null>(null);
   const [pageNumber, setPageNumber] = useState(1);
   const [pageCount, setPageCount] = useState(0);
   const [documentRendering, setDocumentRendering] = useState(false);
+  const [documentFailed, setDocumentFailed] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    let loadedDoc: pdfjsLib.PDFDocumentProxy | null = null;
-    if (!pdfBytes) {
-      setPdfDoc(null);
-      setPageCount(0);
-      setPageNumber(1);
-      return;
-    }
+    setPdfDoc(null);
+    setPageCount(0);
+    setPageNumber(1);
+    setDocumentFailed(false);
+    setDocumentRendering(Boolean(pdfUrl));
+    if (!pdfUrl) return;
 
-    setDocumentRendering(true);
-    pdfjsLib.getDocument({
-      data: pdfBytes.slice(),
-      disableAutoFetch: true,
-      disableRange: true,
-      disableStream: true,
+    // API file URLs are stable and support byte ranges. Signed storage URLs
+    // expire, so stream those in one request for the entire reading session.
+    const localFile = pdfUrl.startsWith('/api/');
+    const task = pdfjsLib.getDocument({
+      url: pdfUrl,
+      httpHeaders: apiClient.contentFileHeaders(pdfUrl),
+      disableAutoFetch: localFile,
+      disableRange: !localFile,
+      disableStream: localFile,
       isImageDecoderSupported: false,
       isOffscreenCanvasSupported: false,
       useWasm: false,
@@ -55,13 +57,10 @@ export function usePdfDocument({
       cMapUrl: `${import.meta.env.BASE_URL}pdfjs/cmaps/`,
       cMapPacked: true,
       standardFontDataUrl: `${import.meta.env.BASE_URL}pdfjs/standard_fonts/`,
-    }).promise
+    });
+    task.promise
       .then((doc) => {
-        if (cancelled) {
-          doc.destroy();
-          return;
-        }
-        loadedDoc = doc;
+        if (cancelled) return;
         const scaledProgress = resumeRatioRef.current * doc.numPages;
         const initialPageIndex = doc.numPages > 1
           ? Math.min(doc.numPages - 1, Math.floor(scaledProgress))
@@ -76,7 +75,7 @@ export function usePdfDocument({
       })
       .catch(() => {
         if (!cancelled) {
-          setError('Failed to render PDF');
+          setDocumentFailed(true);
         }
       })
       .finally(() => {
@@ -87,9 +86,9 @@ export function usePdfDocument({
 
     return () => {
       cancelled = true;
-      loadedDoc?.destroy();
+      void task.destroy().catch(() => undefined);
     };
-  }, [pdfBytes, pendingScrollFractionRef, resumeRatioRef, setError]);
+  }, [pdfUrl, pendingScrollFractionRef, resumeRatioRef]);
 
   return {
     pdfDoc,
@@ -97,6 +96,7 @@ export function usePdfDocument({
     pageNumber,
     setPageNumber,
     documentRendering,
+    documentFailed,
   };
 }
 

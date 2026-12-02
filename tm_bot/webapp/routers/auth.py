@@ -48,7 +48,7 @@ def open_club_miniapp(body: ClubMiniAppOpen, request: Request, response: Respons
     if not content:
         raise HTTPException(404, 'Content not found')
     path = content_share_path(content, club_id)
-    if not path.startswith(('/youtube-watch?', '/pdf-reader?')):
+    if not path.startswith(('/youtube-watch?', '/pdf-reader?', '/podcast?')):
         raise HTTPException(400, 'This item has no Xaana reader')
     path += '&' + 'lang=' + quote(body.language, safe='')
     session = request.app.state.auth_session_repo.create_session(
@@ -73,7 +73,7 @@ def telegram_open(request: Request):
     except ValueError:
         raise HTTPException(400, 'Invalid reader destination', headers=headers)
     if (not target.startswith('/') or parts.scheme or parts.netloc or parts.fragment
-            or parts.path not in {'/youtube-watch', '/pdf-reader'}
+            or parts.path not in {'/youtube-watch', '/pdf-reader', '/podcast'}
             or any(ord(char) < 32 or char == '\\' for char in target)):
         raise HTTPException(400, 'Invalid reader destination', headers=headers)
     query = parse_qsl(parts.query, keep_blank_values=True)

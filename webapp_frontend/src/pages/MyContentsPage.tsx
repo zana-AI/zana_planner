@@ -94,6 +94,7 @@ function canShareLibraryItem(item: UserContentWithDetails): boolean {
   const provider = (item.provider || '').toLowerCase();
   const mime = String(item.metadata_json?.['mime_type'] || '').toLowerCase();
   if (provider === 'telegram_pdf' || mime === 'application/pdf') return true;
+  if (provider === 'podcast' && item.metadata_json?.['audio_url']) return true;
   const metadataVideoId = typeof item.metadata_json?.['video_id'] === 'string'
     ? item.metadata_json['video_id']
     : null;
@@ -156,6 +157,7 @@ export function MyContentsPage() {
   const loadSequence = useRef(0);
   const [refreshVersion, setRefreshVersion] = useState(0);
   const requestedContentId = searchParams.get('content_id');
+  const sharingIsPodcast = sharing?.provider === 'podcast';
   const sharingIsPdf = sharing && ((sharing.provider || '').toLowerCase() === 'telegram_pdf'
     || String(sharing.metadata_json?.['mime_type'] || '').toLowerCase() === 'application/pdf');
 
@@ -243,10 +245,10 @@ export function MyContentsPage() {
     setAdding(true);
     setAddError('');
     try {
-      const resolved = await apiClient.resolveContent(url);
+      const resolved = await apiClient.resolveContent(url, true);
       const contentId = resolved.content_id || resolved.id;
       if (!contentId) throw new Error('No content id returned');
-      await apiClient.addUserContent(contentId);
+      if (!resolved.podcast_saved) await apiClient.addUserContent(contentId);
       setAddUrl('');
       setAddOpen(false);
       if (status === 'all') {
@@ -256,9 +258,9 @@ export function MyContentsPage() {
       }
     } catch (err) {
       if (err instanceof ApiError) {
-        setAddError(err.message || 'Failed to add content');
+        setAddError(err.message || t('myContents.failedToAddContent'));
       } else {
-        setAddError('Failed to add content');
+        setAddError(t('myContents.failedToAddContent'));
       }
     } finally {
       setAdding(false);
@@ -347,9 +349,16 @@ export function MyContentsPage() {
   };
 
   const openItem = (item: UserContentWithDetails) => {
+    if (item.provider === 'podcast') {
+      const params = new URLSearchParams({ content_id: item.content_id || item.id });
+      if (item.club_ids?.[0]) params.set('club_id', item.club_ids[0]);
+      navigate(`/podcast?${params}`);
+      return;
+    }
+
     const pdfReaderUrl = getInternalPdfReaderUrl(item);
     if (pdfReaderUrl) {
-      window.location.assign(pdfReaderUrl);
+      navigate(pdfReaderUrl);
       return;
     }
 
@@ -360,7 +369,7 @@ export function MyContentsPage() {
     }
 
     const url = item.original_url || item.canonical_url;
-    if (url) window.open(url, '_blank');
+    if (url) window.open(url, '_blank', 'noopener,noreferrer');
   };
 
   // Archiving changes only Library visibility. Restore derives its status
@@ -575,17 +584,17 @@ export function MyContentsPage() {
       <BottomSheet open={!!sharing} onClose={() => !shareBusy && setSharing(null)}
         title={t('content.share')} subtitle={sharing?.title || t('content.untitled')}>
         {shareStep === 'choose' && <>
-          <p className="content-library-sheet-note">{t(sharingIsPdf ? 'content.pdfShareNotice' : 'content.videoShareNotice')}</p>
+          {!sharingIsPodcast && <p className="content-library-sheet-note">{t(sharingIsPdf ? 'content.pdfShareNotice' : 'content.videoShareNotice')}</p>}
           <div className="content-library-share-options">
-            <button type="button" className="plan-content-option" disabled={shareBusy} onClick={() => void shareItem('link')}>
+            {!sharingIsPodcast && <button type="button" className="plan-content-option" disabled={shareBusy} onClick={() => void shareItem('link')}>
               <span>{t('content.shareLink')}</span><small>{t('content.shareLinkHint')}</small>
-            </button>
+            </button>}
             <button type="button" className="plan-content-option" disabled={shareBusy} onClick={() => void openClubShare()}>
               <span>{t('content.shareToClub')}</span><small>{t('content.shareToClubHint')}</small>
             </button>
-            <button type="button" className="plan-content-option" disabled={shareBusy} onClick={() => setShareStep('explore')}>
+            {!sharingIsPodcast && <button type="button" className="plan-content-option" disabled={shareBusy} onClick={() => setShareStep('explore')}>
               <span>{t('content.shareToExplore')}</span><small>{t('content.shareToExploreHint')}</small>
-            </button>
+            </button>}
           </div>
         </>}
         {shareStep === 'club' && <>
@@ -669,11 +678,12 @@ export function MyContentsPage() {
             type="url"
             inputMode="url"
             autoFocus
-            placeholder={t('myContents.pasteAPdfYoutubeArticleOrPodcastUrl')}
+            aria-label={t('myContents.contentLink')}
+            placeholder="https://…"
             value={addUrl}
             onChange={(event) => setAddUrl(event.target.value)}
           />
-          {addError ? <div className="content-library-error">{addError}</div> : null}
+          {addError ? <div className="content-library-error" role="alert">{addError}</div> : null}
           <button className="btn btn-primary btn-block" type="submit" disabled={adding || !addUrl.trim()}>
             <Plus size={16} />
             <span>{adding ? t('myContents.adding') : t('myContents.add')}</span>

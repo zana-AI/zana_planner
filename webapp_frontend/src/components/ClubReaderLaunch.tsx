@@ -18,7 +18,7 @@ export function ClubReaderLaunch({ startParam, initData }: { startParam: string;
     // Install the live Telegram identity before this child's first request.
     apiClient.setInitData(initData);
     apiClient.openClubReader({ ...destination, language: i18n.language }).then(result => {
-      if (!/^\/(youtube-watch|pdf-reader)\?/.test(result.path) || !result.session_token) throw new Error('Invalid reader');
+      if (!/^\/(youtube-watch|pdf-reader|podcast)\?/.test(result.path) || !result.session_token) throw new Error('Invalid reader');
       apiClient.setAuthToken(result.session_token);
       // Same-origin navigation keeps the reader within Telegram's Mini App.
       window.location.replace(result.path + '#session_token=' + encodeURIComponent(result.session_token));

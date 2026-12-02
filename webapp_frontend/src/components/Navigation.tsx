@@ -187,7 +187,7 @@ export function Navigation(_props: NavigationProps) {
   const isPublicClubPage = location.pathname.startsWith('/c/');
   // The PDF reader is an immersive page, like the video player: its own slim
   // bar has Back, and the app header and tabs would only take reading space.
-  const isImmersiveReader = location.pathname === '/pdf-reader';
+  const isImmersiveReader = ['/pdf-reader', '/podcast'].includes(location.pathname);
 
   if (!isAuthenticated || location.pathname === '/' || isScreenshotRoute || isPublicClubPage || isImmersiveReader) return null;
 

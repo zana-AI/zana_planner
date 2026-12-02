@@ -2825,6 +2825,7 @@ Generate the calendar links now:"""
             await query.answer("You are not part of this check-in! 🚫", show_alert=True)
             return
 
+        bot_data.setdefault("club_last_checkin_response", {})[club_id] = datetime.now(timezone.utc)
         old_status = member.get("status")
         if old_status == action:
             new_status = None

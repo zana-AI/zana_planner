@@ -23,6 +23,8 @@ def content_share_path(content: dict, club_id: str) -> str:
             return f"/youtube-watch?video_id={video_id}&content_id={content_id}&club_id={club_id}"
     if content.get("provider") == "telegram_pdf" or metadata.get("mime_type") == "application/pdf":
         return f"/pdf-reader?content_id={content_id}&club_id={club_id}"
+    if content.get("provider") == "podcast" and metadata.get("audio_url"):
+        return f"/podcast?content_id={content_id}&club_id={club_id}"
     url = content.get("canonical_url") or content.get("original_url") or ""
     if urlparse(url).scheme in {"https", "http"} and urlparse(url).hostname:
         return url

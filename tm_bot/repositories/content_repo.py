@@ -148,6 +148,32 @@ class ContentRepository:
                 {"content_id": str(content_id), "user_id": str(user_id)},
             )
 
+    def list_unclassified_pdf_assets(self) -> List[Dict[str, Any]]:
+        with get_db_session() as session:
+            rows = session.execute(text("""
+                SELECT c.id AS content_id, asset.id AS asset_id, asset.storage_uri
+                FROM content c
+                JOIN LATERAL (
+                    SELECT id, storage_uri FROM content_asset
+                    WHERE content_id = c.id AND asset_type = 'pdf_source'
+                    ORDER BY created_at DESC, id DESC LIMIT 1
+                ) asset ON TRUE
+                WHERE c.provider = 'telegram_pdf' AND NULLIF(TRIM(c.language), '') IS NULL
+            """)).mappings().all()
+        return [dict(row) for row in rows]
+
+    def fill_pdf_language(self, content_id: str, asset_id: str, language: str) -> bool:
+        with get_db_session() as session:
+            changed = session.execute(text("""
+                UPDATE content SET language = :language
+                WHERE id = :content_id AND provider = 'telegram_pdf'
+                  AND NULLIF(TRIM(language), '') IS NULL AND :asset_id = (
+                    SELECT id FROM content_asset WHERE content_id = :content_id AND asset_type = 'pdf_source'
+                    ORDER BY created_at DESC, id DESC LIMIT 1
+                  )
+            """), {"content_id": content_id, "asset_id": asset_id, "language": language})
+            return bool(changed.rowcount)
+
     def can_access_content(self, user_id: str, content_id: str) -> bool:
         """Whether a user may save/open content under its current access policy."""
         with get_db_session() as session:

@@ -291,3 +291,39 @@ def load_llm_env():
         "GEMINI_INCLUDE_THOUGHTS": _bool_env("GEMINI_INCLUDE_THOUGHTS", False),
         "GEMINI_THINKING_LEVEL": gemini_thinking_level,
     }
+
+
+def model_base_config(cfg: dict, provider: str, model: str) -> dict:
+    """Settings shared by short, standalone model calls."""
+    temperatures = {
+        "router": float(cfg.get("LLM_ROUTER_TEMPERATURE", 0.2)),
+        "planner": float(cfg.get("LLM_PLANNER_TEMPERATURE", 0.2)),
+        "responder": float(cfg.get("LLM_RESPONDER_TEMPERATURE", 0.7)),
+    }
+    llm_location = cfg.get("GCP_LLM_LOCATION") or cfg.get("GCP_LOCATION")
+    if provider == "gemini" and needs_global_location(model):
+        llm_location = "global"
+    return {
+        "project_id": cfg.get("GCP_PROJECT_ID"),
+        "llm_location": llm_location,
+        "request_timeout_seconds": min(float(cfg.get("LLM_REQUEST_TIMEOUT_SECONDS", 30.0)), 30.0),
+        "max_retries": 1,
+        "include_thoughts": False,
+        "thinking_level": None,
+        "planner_response_schema": None,
+        "temperatures": temperatures,
+        "feature_policy": "safe",
+        "model_name": model,
+        "openai_model": model,
+        "deepseek_model": model,
+        "groq_model": model,
+        "xai_model": model,
+        "openai_api_key": cfg.get("OPENAI_API_KEY", ""),
+        "deepseek_api_key": cfg.get("DEEPSEEK_API_KEY", ""),
+        "deepseek_base_url": cfg.get("DEEPSEEK_BASE_URL", "https://api.deepseek.com/v1"),
+        "groq_api_key": cfg.get("GROQ_API_KEY", ""),
+        "groq_base_url": cfg.get("GROQ_BASE_URL", "https://api.groq.com/openai/v1"),
+        "groq_plan_tier": cfg.get("GROQ_PLAN_TIER", "free"),
+        "xai_api_key": cfg.get("XAI_API_KEY", "") or cfg.get("GROK_API_KEY", ""),
+        "xai_base_url": cfg.get("XAI_BASE_URL", "https://api.x.ai/v1"),
+    }

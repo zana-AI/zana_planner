@@ -24,7 +24,7 @@ def main() -> None:
     parser.add_argument("--user-id", required=True)
     parser.add_argument("--title", required=True)
     parser.add_argument("--key", required=True, help="Stable Xaana content identity, e.g. edito-b1-2023-livre")
-    parser.add_argument("--language", default="fr")
+    parser.add_argument("--language", help="Override automatic PDF language detection")
     args = parser.parse_args()
 
     source = Path(args.file)
@@ -35,8 +35,10 @@ def main() -> None:
 
     from repositories.content_repo import ContentRepository
     from services.object_storage_service import ObjectStorageService
+    from services.pdf_metadata import read_pdf_metadata
 
     repo = ContentRepository()
+    _, language = read_pdf_metadata(payload) if not args.language else (None, args.language)
     canonical_url = f"xaana://pdf/{args.key}"
     content_id = repo.upsert_content(
         canonical_url=canonical_url,
@@ -44,7 +46,7 @@ def main() -> None:
         provider="telegram_pdf",
         content_type="text",
         title=args.title,
-        language=args.language,
+        language=language,
         metadata_json={"mime_type": "application/pdf", "import_key": args.key},
     )
     repo.claim_content_owner(content_id, args.user_id)

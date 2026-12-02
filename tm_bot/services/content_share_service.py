@@ -39,7 +39,7 @@ def club_miniapp_url(content_id: str, club_id: str, bot_username: str) -> str:
 def club_open_keyboard(path: str, label: str, base_url: str | None = None) -> dict:
     """Ask Telegram to authenticate the actual clicker, never the sharer."""
     base = (base_url or os.getenv('MINIAPP_URL') or 'https://xaana.club').rstrip('/') + '/'
-    if path.startswith('/youtube-watch?') or path.startswith('/pdf-reader?'):
+    if path.startswith(('/youtube-watch?', '/pdf-reader?', '/podcast?')):
         # Enable only after the native phone preview has been accepted.
         if os.getenv('CLUB_MINIAPP_LINKS_ENABLED') == '1':
             from urllib.parse import parse_qs, urlsplit
