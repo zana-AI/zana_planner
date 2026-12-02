@@ -349,7 +349,7 @@ test('automatic caption fragments read together and a Persian summary is loaded 
   assert.equal(summaryCalls, 1);
 });
 
-test('landscape captions follow playback without covering YouTube and remember their toggle', async t => {
+test('the header caption toggle leaves no empty strip and remembers its setting', async t => {
   const {page} = await openViewer(t, {telegram: true, mobile: true, transcript: () => ({
     available: true, language: 'fa', cues: [{start: 1, end: 3, text: 'این یک نمونه است'}]
   })});
@@ -357,19 +357,19 @@ test('landscape captions follow playback without covering YouTube and remember t
   const strip = page.locator('#watchCaptions');
   const line = page.locator('#watchCaptionLine');
   const toggle = page.getByRole('button', {name: 'Xaana captions', exact: true});
-  await expect(strip).toBeVisible();
+  await expect(page.locator('.watch-header').getByRole('button', {name:'Xaana captions', exact:true})).toBeVisible();
+  await expect(strip).toBeHidden();
   await installPlayer(page);
   await page.setViewportSize({width: 844, height: 390});
-  await expect(strip).toBeVisible();
-  const box = await frame.boundingBox();
-  assert.ok((await strip.boundingBox()).y >= box.y + box.height - 1);
   const playerSource = await frame.getAttribute('src');
   await page.evaluate(() => { window.testTime = 2; });
   await page.clock.runFor(250);
   await expect(line).toHaveText('این یک نمونه است');
   await expect(line).toHaveCSS('direction', 'rtl');
+  const box = await frame.boundingBox();
+  assert.ok((await strip.boundingBox()).y >= box.y + box.height - 1);
   await toggle.click();
-  await expect(line).toBeHidden();
+  await expect(strip).toBeHidden();
   await expect(frame).toHaveAttribute('src', playerSource);
   await page.reload();
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
@@ -379,7 +379,7 @@ test('landscape captions follow playback without covering YouTube and remember t
   await page.clock.runFor(250);
   await expect(line).toBeEmpty();
   await page.setViewportSize({width: 390, height: 844});
-  await expect(strip).toBeVisible();
+  await expect(strip).toBeHidden();
 });
 
 const watchTestTranscript = () => ({available:true, language:'en', cues:[{start:0, end:10, text:'A caption.'}]});
@@ -448,11 +448,10 @@ test('rotation keeps the full transcript scrollable beside or below the video', 
   for (const viewport of [{width:390,height:844}, {width:844,height:390}]) {
     await page.setViewportSize(viewport);
     const video = await frame.boundingBox();
-    const bar = await page.locator('#watchCaptions').boundingBox();
     const transcript = await panel.boundingBox();
-    assert.ok(Math.abs(bar.y - (video.y + video.height)) <= 2);
+    await expect(page.locator('#watchCaptions')).toBeHidden();
     if (viewport.height > viewport.width) {
-      assert.ok(transcript.y >= bar.y + bar.height && transcript.height > 300);
+      assert.ok(transcript.y >= video.y + video.height && transcript.height > 300);
       await expect(toggle).toBeHidden();
     } else {
       assert.ok(transcript.x >= video.x + video.width && transcript.height > 250);
@@ -486,8 +485,10 @@ test('rotation keeps the full transcript scrollable beside or below the video', 
 test('rotated captions fit iPhone, iPad and Android viewports', async t => {
   for (const device of ['iPhone 13', 'iPad (gen 7)', 'Pixel 7']) {
     const {page} = await openViewer(t, {device, transcript: watchTestTranscript});
-    await expect(page.locator('#watchCaptions')).toBeVisible();
+    await expect(page.locator('#watchCaptionToggle')).toBeVisible();
     await installPlayer(page);
+    await page.clock.runFor(250);
+    await expect(page.locator('#watchCaptions')).toBeVisible();
     const portrait = page.viewportSize();
     for (const viewport of [portrait, {width: portrait.height, height: portrait.width}]) {
       await page.setViewportSize(viewport);

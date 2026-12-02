@@ -73,7 +73,8 @@ test('bookmarks stay filled after saving, filtering and reloading without removi
 
 test('custom suggestion remains in the future when the autumn clock repeats an hour', async t => {
   const {page, plans} = await openApp(t, '/my-contents', 'en', '2026-10-25T00:50:00Z');
-  await page.locator('.content-card-quick-actions button').first().click();
+  await page.getByRole('button', { name: 'Item actions' }).click();
+  await page.getByRole('button', { name: 'Plan it' }).click();
   await page.locator('.plan-content-options > button').last().click();
   await expect(page.locator('input[type="datetime-local"]')).toHaveValue('2026-10-25T03:00');
   await page.locator('.plan-content-custom button').click();
@@ -83,7 +84,10 @@ test('custom suggestion remains in the future when the autumn clock repeats an h
 
 for (const lang of ['en', 'fa']) test('custom time is future, editable and confirmed explicitly: ' + lang, async t => {
   const {page, plans} = await openApp(t, '/my-contents', lang);
-  await page.locator('.content-card-quick-actions button').first().click();
+  const actions = page.locator('.content-card-options');
+  const plan = page.getByRole('button', { name: lang === 'fa' ? 'برنامه‌ریزی' : 'Plan it' });
+  await actions.click();
+  await plan.click();
   await page.locator('.plan-content-options > button').last().click();
   const input = page.locator('input[type="datetime-local"]');
   await expect(input).toHaveValue('2026-10-03T00:30');
@@ -98,7 +102,8 @@ for (const lang of ['en', 'fa']) test('custom time is future, editable and confi
   assert.equal(plans.length, 1);
   assert.equal(plans[0].planned_start, '2026-10-03T08:15:00.000Z');
   assert.equal(plans[0].planned_duration_min, 15);
-  await page.locator('.content-card-quick-actions button').first().click();
+  await actions.click();
+  await plan.click();
   await page.locator('.plan-content-options > button').last().click();
   await expect(input).toHaveValue('2026-10-03T00:30');
 });

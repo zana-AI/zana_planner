@@ -528,7 +528,7 @@ def _podcast_item(content_id: str, user_id: int, club_id: str | None = None):
 
 @router.get("/content/{content_id}/podcast")
 def open_podcast(content_id: str, club_id: str | None = None, user_id: int = Depends(get_current_user)):
-    from services.podcast_sources import public_https_url
+    from services.podcast_sources import public_https_url, spotify_embed_url, spotify_episode_info
 
     repo, item = _podcast_item(content_id, user_id, club_id)
     saved = repo.get_user_content(str(user_id), content_id)
@@ -536,11 +536,21 @@ def open_podcast(content_id: str, club_id: str | None = None, user_id: int = Dep
         repo.add_user_content(str(user_id), content_id)
         saved = {}
     metadata = item.get("metadata_json") or {}
+    audio_url = public_https_url(metadata.get("audio_url") or "")
+    source_url = public_https_url(metadata.get("episode_url") or item.get("original_url") or "")
+    title = item.get("title")
+    artwork = public_https_url(item.get("thumbnail_url") or "")
+    embed_url = spotify_embed_url(source_url) if not audio_url else ""
+    if embed_url and (not title or title == "Spotify"):
+        resolved_title, resolved_artwork = spotify_episode_info(embed_url)
+        title, artwork = resolved_title or title, artwork or resolved_artwork
     return {
-        "title": item.get("title"),
+        "title": title,
         "show": item.get("author_channel"),
-        "audio_url": public_https_url(metadata.get("audio_url") or ""),
-        "source_url": public_https_url(metadata.get("episode_url") or item.get("original_url") or ""),
+        "artwork_url": artwork,
+        "audio_url": audio_url,
+        "embed_url": embed_url,
+        "source_url": source_url,
         "share_url": item.get("canonical_url"),
         "has_transcript": bool(metadata.get("transcript_url")),
         "last_position": saved.get("last_position") if saved.get("position_unit") == "seconds" else None,
@@ -551,11 +561,12 @@ def open_podcast(content_id: str, club_id: str | None = None, user_id: int = Dep
 def get_podcast_transcript(
     content_id: str, club_id: str | None = None, user_id: int = Depends(get_current_user),
 ):
-    from services.podcast_sources import caption_language, podcast_transcript
-    from utils.text_language import detect_text_language
+    from services.podcast_sources import (
+        caption_language, podcast_transcript, public_https_url, saved_podcast_transcript_metadata,
+    )
 
     _, item = _podcast_item(content_id, user_id, club_id)
-    metadata = item.get("metadata_json") or {}
+    metadata = saved_podcast_transcript_metadata(item)
     url = metadata.get("transcript_url")
     try:
         cues = podcast_transcript(url) if url else []
@@ -564,8 +575,13 @@ def get_podcast_transcript(
         raise HTTPException(502, "Publisher transcript unavailable") from exc
     language = caption_language(metadata.get("transcript_language"), item.get("language"), metadata.get("language"))
     if not language and cues:
+        from utils.text_language import detect_text_language
+
         language = detect_text_language(" ".join(cue["text"] for cue in cues[:50])[:6000])
-    return {"cues": cues, "language": language}
+    response = {"cues": cues, "language": language}
+    if publisher_url := public_https_url(metadata.get("transcript_page_url") or ""):
+        response["publisher_url"] = publisher_url
+    return response
 
 
 class PodcastWordRequest(BaseModel):
@@ -583,10 +599,10 @@ def save_podcast_word(
     user_id: int = Depends(get_current_user),
 ):
     from services.flashcard_service import save_context_note
-    from services.podcast_sources import caption_language
+    from services.podcast_sources import caption_language, saved_podcast_transcript_metadata
 
     _, item = _podcast_item(content_id, user_id, club_id)
-    metadata = item.get("metadata_json") or {}
+    metadata = saved_podcast_transcript_metadata(item)
     if not metadata.get("transcript_url"):
         raise HTTPException(404, "Podcast transcript not found")
     word = " ".join(body.word.split())

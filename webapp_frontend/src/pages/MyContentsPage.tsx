@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Filter, Plus, Search } from 'lucide-react';
+import { Archive, ArchiveRestore, CalendarClock, Filter, Plus, Search, Share2 } from 'lucide-react';
 import { apiClient, ApiError } from '../api/client';
 import { ContentCard } from '../components/ContentCard';
 import { BottomSheet } from '../components/ui/BottomSheet';
@@ -121,6 +121,8 @@ export function MyContentsPage() {
   const [assigning, setAssigning] = useState<UserContentWithDetails | null>(null);
   const [sharing, setSharing] = useState<UserContentWithDetails | null>(null);
   const [archiveTarget, setArchiveTarget] = useState<UserContentWithDetails | null>(null);
+  const [actionsItem, setActionsItem] = useState<UserContentWithDetails | null>(null);
+  const actionsTrigger = useRef<HTMLButtonElement | null>(null);
   const [shareLanguage, setShareLanguage] = useState('');
   const [shareLevel, setShareLevel] = useState('');
   const [shareIsLearning, setShareIsLearning] = useState(false);
@@ -395,6 +397,13 @@ export function MyContentsPage() {
     }
   };
 
+  const closeItemActions = () => {
+    setActionsItem(null);
+    actionsTrigger.current?.focus({ preventScroll: true });
+  };
+  const actionsDescription = actionsItem?.description?.trim();
+  const actionsPublished = actionsItem?.published_at ? new Date(actionsItem.published_at) : null;
+
   // Counted against the defaults, so landing on the page shows zero active
   // filters rather than one.
   const activeFilterCount = useMemo(() => {
@@ -529,10 +538,11 @@ export function MyContentsPage() {
                 key={item.user_content_id || item.content_id || item.id}
                 item={item}
                 onClick={() => openItem(item)}
-                onPlan={item.status !== 'archived' ? () => setPlanning(item) : undefined}
-                onShare={item.user_content_id && canShareLibraryItem(item) ? () => openShare(item) : undefined}
+                onActions={(button) => {
+                  actionsTrigger.current = button;
+                  setActionsItem(item);
+                }}
                 onArchive={item.user_content_id && item.status !== 'archived' ? () => setArchiveTarget(item) : undefined}
-                onRestore={item.user_content_id && item.status === 'archived' ? () => setArchived(item, false) : undefined}
                 updating={updatingId !== null}
               />
             ))}
@@ -567,6 +577,36 @@ export function MyContentsPage() {
       {plannedToast ? (
         <p className="content-library-planned-toast" role="status">{plannedToast}</p>
       ) : null}
+
+      <BottomSheet open={!!actionsItem} onClose={closeItemActions}
+        title={t('content.itemActions')} subtitle={actionsItem?.title || t('content.untitled')}>
+        {actionsItem && <div className="content-library-item-actions">
+          {actionsItem.status !== 'archived' && <button className="btn btn-ghost" type="button" autoFocus
+            onClick={() => { closeItemActions(); setPlanning(actionsItem); }}>
+            <CalendarClock size={17} aria-hidden="true" />{t('content.planIt')}
+          </button>}
+          {actionsItem.user_content_id && canShareLibraryItem(actionsItem) && <button className="btn btn-ghost" type="button"
+            onClick={() => { closeItemActions(); openShare(actionsItem); }}>
+            <Share2 size={17} aria-hidden="true" />{t('content.share')}
+          </button>}
+          {actionsItem.user_content_id && (actionsItem.status === 'archived' ? (
+            <button className="btn btn-ghost" type="button" disabled={updatingId !== null}
+              onClick={() => { closeItemActions(); void setArchived(actionsItem, false); }}>
+              <ArchiveRestore size={17} aria-hidden="true" />{t('content.restoreToLibrary')}
+            </button>
+          ) : (
+            <button className="btn btn-ghost" type="button" disabled={updatingId !== null}
+              onClick={() => { closeItemActions(); setArchiveTarget(actionsItem); }}>
+              <Archive size={17} aria-hidden="true" />{t('content.archive')}
+            </button>
+          ))}
+          {actionsDescription && !/^(no description available|unable to extract video information)$/i.test(actionsDescription) &&
+            <p className="content-library-sheet-note" dir="auto">{actionsDescription}</p>}
+          {actionsPublished && !Number.isNaN(actionsPublished.getTime()) && <p className="content-library-sheet-note">
+            {t('content.publishedOn', { date: new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' }).format(actionsPublished) })}
+          </p>}
+        </div>}
+      </BottomSheet>
 
       <BottomSheet open={!!archiveTarget} onClose={() => setArchiveTarget(null)}
         title={t('content.archiveConfirmTitle')}

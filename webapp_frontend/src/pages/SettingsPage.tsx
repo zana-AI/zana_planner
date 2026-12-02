@@ -146,12 +146,12 @@ export function SettingsPage() {
       <div className="settings-sections">
         {/* Display name */}
         <section className="settings-section">
-          <h3>{t('settings.displayName')}</h3>
-          <p className="settings-value">{currentName || 'Not set'}</p>
+          <h3 id="display-name-label">{t('settings.displayName')}</h3>
           <div className="settings-name-row">
             <input
               type="text"
               className="settings-name-input"
+              aria-labelledby="display-name-label"
               value={displayNameDraft}
               onChange={(e) => setDisplayNameDraft(e.target.value)}
               onKeyDown={(e) => {

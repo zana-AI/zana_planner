@@ -1,28 +1,59 @@
 .podcast-page {
   max-width: 720px;
   margin-inline: auto;
-  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   display: grid;
-  gap: var(--sp-3);
-}
-
-.podcast-header, .podcast-actions {
-  display: flex;
-  align-items: center;
   gap: var(--sp-2);
 }
 
+.podcast-header {
+  direction: ltr;
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.podcast-heading { flex: 1; min-width: 0; align-self: center; padding-inline: 4px; }
 .podcast-header h1 {
   margin: 0;
-  font-size: var(--fs-20);
+  font-size: clamp(16px, 2.8vw, 20px);
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
   overflow-wrap: anywhere;
 }
 
-.podcast-player, .podcast-transcript {
+.podcast-heading p {
+  margin: 2px 0 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-12);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.podcast-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-8);
+  background: transparent;
+  color: var(--fg);
+  cursor: pointer;
+}
+
+.podcast-icon:hover, .podcast-icon:focus-visible { background: var(--surface); }
+
+.podcast-transcript {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--r-12);
-  padding: var(--sp-3);
+  padding: 0 var(--sp-2) var(--sp-2);
 }
 
 .podcast-player audio {
@@ -33,23 +64,43 @@
 
 .podcast-player p, .podcast-transcript p {
   color: var(--fg-muted);
-  margin: 0 0 var(--sp-2);
+  margin: 4px 0;
 }
 
-.podcast-actions {
-  flex-wrap: wrap;
-  margin-block-start: var(--sp-2);
+.podcast-embed {
+  display: block;
+  width: 100%;
+  height: 152px;
+  border: 0;
+  border-radius: var(--r-12);
 }
+
+.podcast-transcript-note {
+  padding-inline: var(--sp-2);
+  color: var(--fg-muted);
+  font-size: var(--fs-13);
+}
+
+.podcast-transcript-note a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 6px;
+  color: var(--accent);
+}
+
+.podcast-transcript-note p { margin: 4px 0; }
 
 .podcast-transcript summary {
   cursor: pointer;
-  padding-block: 4px var(--sp-2);
+  min-height: 44px;
+  padding-block: 10px;
   font-weight: 650;
 }
 
 .podcast-cues {
   position: relative;
-  max-height: min(52dvh, 500px);
+  max-height: min(62dvh, 560px);
   overflow: auto;
   overscroll-behavior: contain;
   border-block-start: 1px solid var(--border);

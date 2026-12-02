@@ -46,7 +46,12 @@ test('a saved feed supports interactive captions, timestamp links, and resume', 
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   const errors = [];
   const wav = silentWav();
+  const publisherTranscript = 'https://publisher.test/transcript';
+  const spotifyId = '6nzQFB4fga55ME8mc93IfS';
+  const embedUrl = 'https://open.spotify.com/embed/episode/' + spotifyId;
+  const spotifyTitle = 'How to build your support network | Raj Panjabi';
   let saved = false;
+  let timedTranscript = true;
   let wordSaved = false;
   let position = 4;
   page.on('pageerror', (err) => errors.push(err.message));
@@ -70,6 +75,7 @@ test('a saved feed supports interactive captions, timestamp links, and resume', 
       }
       return route.fulfill({ contentType: 'audio/wav', body: wav, headers: { 'accept-ranges': 'bytes' } });
     }
+    if (url.href === embedUrl) return route.fulfill({ contentType: 'text/html', body: '<button>Play Spotify episode</button>' });
     if (url.origin !== origin) return route.fulfill({ body: '', contentType: 'application/javascript' });
     if (url.pathname === '/api/content/resolve') {
       assert.deepEqual(route.request().postDataJSON(), { url: item.original_url, save_podcast: true });
@@ -78,11 +84,15 @@ test('a saved feed supports interactive captions, timestamp links, and resume', 
     }
     if (url.pathname === '/api/my-contents') return route.fulfill({ json: { items: saved ? [item] : [], count: +saved } });
     if (url.pathname === '/api/content/episode/podcast') return route.fulfill({ json: {
-      title: item.title, show: 'Example show', audio_url: audioUrl, has_transcript: true, last_position: position,
+      title: item.title, show: 'Example show', audio_url: audioUrl, has_transcript: timedTranscript, last_position: position,
       source_url: item.original_url, share_url: item.canonical_url,
     } });
+    if (url.pathname === '/api/content/spotify/podcast') return route.fulfill({ json: {
+      title: spotifyTitle, audio_url: '', embed_url: embedUrl, source_url: 'https://open.spotify.com/episode/' + spotifyId,
+    } });
     if (url.pathname.endsWith('/podcast/transcript')) return route.fulfill({ json: {
-      cues: [{ start: 4, end: 6, text: 'Bonjour !' }, { start: 8, end: 10, text: 'On continue.' }],
+      cues: timedTranscript ? [{ start: 4, end: 6, text: 'Bonjour !' }, { start: 8, end: 10, text: 'On continue.' }] : [],
+      publisher_url: timedTranscript ? undefined : publisherTranscript,
       language: 'fr-FR',
     } });
     if (url.pathname === '/api/flashcards/lookup') {
@@ -117,6 +127,11 @@ test('a saved feed supports interactive captions, timestamp links, and resume', 
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await page.getByText(item.title).click();
   await expect(page.getByRole('heading', { name: item.title })).toBeVisible();
+  await expect(page).toHaveTitle(item.title + ' · Xaana');
+  await expect.poll(() => page.evaluate(() => ({
+    title: navigator.mediaSession?.metadata?.title,
+    show: navigator.mediaSession?.metadata?.artist,
+  }))).toEqual({ title: item.title, show: 'Example show' });
   const audio = page.locator('audio');
   await expect.poll(() => audio.evaluate((media) => media.currentTime)).toBe(4);
   await page.getByRole('button', { name: 'Play from 0:04' }).click();
@@ -141,5 +156,21 @@ test('a saved feed supports interactive captions, timestamp links, and resume', 
   await expect.poll(() => audio.evaluate((media) => media.currentTime)).toBe(4);
   assert.equal(position, checkpoint);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+
+  timedTranscript = false;
+  await page.reload();
+  await expect(page.getByRole('link', { name: 'Read the publisher’s transcript' })).toHaveAttribute('href', publisherTranscript);
+  await expect(page.locator('.podcast-transcript')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Back to Library' }).click();
+  await expect(page).toHaveTitle('Xaana');
+  assert.equal(await page.evaluate(() => navigator.mediaSession?.metadata), null);
+
+  await page.goto(`${origin}/podcast?content_id=spotify`);
+  await expect(page).toHaveTitle(spotifyTitle + ' · Xaana');
+  const embed = page.locator('iframe.podcast-embed');
+  await expect(embed).toHaveAttribute('src', embedUrl);
+  await expect(embed).toHaveAttribute('allow', /encrypted-media/);
+  await expect(page.frameLocator('iframe.podcast-embed').getByRole('button', { name: 'Play Spotify episode' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open source' })).toHaveAttribute('href', 'https://open.spotify.com/episode/' + spotifyId);
   assert.deepEqual(errors, []);
 });

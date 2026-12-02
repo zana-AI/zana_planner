@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { Archive, ArchiveRestore, CalendarClock, FileText, Headphones, Play, Share2, UsersRound } from 'lucide-react';
+import { Archive, FileText, Headphones, MoreHorizontal, Play, UsersRound } from 'lucide-react';
 import { apiClient } from '../api/client';
 import { HeatmapBar } from './HeatmapBar';
 import { YouTubeThumbnailMark } from './YouTubeThumbnailMark';
@@ -10,13 +10,9 @@ import type { UserContentWithDetails } from '../types';
 interface ContentCardProps {
   item: UserContentWithDetails;
   onClick?: () => void;
-  /** Open the "when will you do this?" sheet for this item. */
-  onPlan?: () => void;
-  /** Open the two sharing destinations. */
-  onShare?: () => void;
-  /** Non-destructive: available by button or swipe, reversible in Archived. */
+  onActions?: (trigger: HTMLButtonElement) => void;
+  /** Reveal the reversible archive action by swiping. */
   onArchive?: () => void;
-  onRestore?: () => void;
   updating?: boolean;
 }
 
@@ -52,11 +48,11 @@ function TypeIcon({ type }: { type: ReturnType<typeof getDisplayType> }) {
   return <FileText size={17} />;
 }
 
-export function ContentCard({ item, onClick, onPlan, onShare, onArchive, onRestore, updating = false }: ContentCardProps) {
-  const { t, i18n } = useTranslation();
+export function ContentCard({ item, onClick, onActions, onArchive, updating = false }: ContentCardProps) {
+  const { t } = useTranslation();
   const [generatedThumbnailUrl, setGeneratedThumbnailUrl] = useState('');
   const title = item.title || t('content.untitled');
-  const provider = (item.provider || 'other').replace(/_/g, ' ');
+  const provider = (item.provider || '').toLowerCase();
   const displayType = getDisplayType(item);
   const isYouTubeVideo = displayType === 'video' && (item.provider || '').toLowerCase() === 'youtube';
   const durationSeconds = item.duration_seconds ?? item.estimated_read_seconds;
@@ -71,23 +67,16 @@ export function ContentCard({ item, onClick, onPlan, onShare, onArchive, onResto
     : null;
   const buckets = item.buckets ?? [];
   const bucketCount = item.bucket_count ?? 120;
-  const source = item.author_channel || (provider === 'youtube' ? 'YouTube' : provider);
+  const source = item.author_channel || (isYouTubeVideo ? 'YouTube' : t(`content.types.${displayType}`));
   const isPodcast = provider === 'podcast';
   const podcastResume = isPodcast ? formatDuration(item.last_position) : '';
   const thumbnailUrl = item.thumbnail_url || generatedThumbnailUrl;
-  const pdfCoverTitle = title
-    .replace(/\.pdf$/i, '')
-    .replace(/[_-]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
   const pageCount = Number(item.metadata_json?.['page_count'] || 0);
   const level = typeof item.metadata_json?.['level'] === 'string' ? item.metadata_json['level'] : null;
-  const description = (item.description || '').trim();
-  const usefulDescription = description && !/^(no description available|unable to extract video information)$/i.test(description)
-    ? description : '';
-  const publishedDate = item.published_at ? new Date(item.published_at) : null;
-  const publishedLabel = publishedDate && !Number.isNaN(publishedDate.getTime())
-    ? t('content.publishedOn', { date: new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' }).format(publishedDate) })
+  const hasCoverage = !isPodcast && ((markerRatio ?? 0) > 0 || buckets.some((value) => value > 0));
+  const hasProgress = !isPodcast && (progressRatio > 0 || hasCoverage);
+  const progressLabel = hasProgress
+    ? t(displayType === 'video' ? 'content.progressWatched' : 'content.progressRead', { percent: Math.round(progressRatio * 100) })
     : '';
 
   useEffect(() => {
@@ -136,7 +125,7 @@ export function ContentCard({ item, onClick, onPlan, onShare, onArchive, onResto
     setDragX(x);
   };
 
-  const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+  const onPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
     // Pointer Events cover touch and mouse the same way, so a click-drag
     // reveals the archive button on a trackpad exactly as a swipe on a phone.
     if (!onArchive || updating || (event.target as HTMLElement).closest('button')) return;
@@ -144,7 +133,7 @@ export function ContentCard({ item, onClick, onPlan, onShare, onArchive, onResto
     dragRef.current = { startX: event.clientX, startY: event.clientY, originX: dragXRef.current, axis: null, pointerId: event.pointerId, sign };
   };
 
-  const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+  const onPointerMove = (event: ReactPointerEvent<HTMLElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
     const dx = event.clientX - drag.startX;
@@ -166,7 +155,7 @@ export function ContentCard({ item, onClick, onPlan, onShare, onArchive, onResto
     setDragX(next);
   };
 
-  const endDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+  const endDrag = (event: ReactPointerEvent<HTMLElement>) => {
     const drag = dragRef.current;
     dragRef.current = null;
     setDragging(false);
@@ -201,33 +190,27 @@ export function ContentCard({ item, onClick, onPlan, onShare, onArchive, onResto
           </button>
         )}
         <article
-          className="content-card"
-          onClick={handleCardClick}
-          role={onClick ? 'button' : undefined}
-          tabIndex={onClick ? 0 : undefined}
-          onKeyDown={(event) => {
-            if (!onClick || event.target !== event.currentTarget) return;
-            if (event.key === 'Enter' || event.key === ' ') {
-              event.preventDefault();
-              onClick();
-            }
-          }}
+          className={onActions ? 'content-card content-card--with-actions' : 'content-card'}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={endDrag}
           onPointerCancel={endDrag}
           style={{ transform: dragX ? `translateX(${dragX}px)` : undefined, transition: dragging ? 'none' : undefined }}
         >
-          <div className="content-card-media-col">
+          <div className="content-card-open"
+            role={onClick ? 'button' : undefined}
+            tabIndex={onClick ? 0 : undefined}
+            onClick={handleCardClick}
+            aria-label={onClick ? title : undefined}
+            onKeyDown={(event) => {
+              if (onClick && (event.key === 'Enter' || event.key === ' ')) {
+                event.preventDefault();
+                handleCardClick();
+              }
+            }}>
             <div className="content-card-media" aria-hidden="true">
               {thumbnailUrl ? (
-                <img src={thumbnailUrl} alt="" className={displayType === 'pdf' ? 'content-card-pdf-thumbnail' : undefined} />
-              ) : displayType === 'pdf' ? (
-                <div className="content-card-pdf-cover">
-                  <FileText size={18} />
-                  <strong>{pdfCoverTitle || t('content.types.pdf')}</strong>
-                  {pageCount > 0 ? <small>{t('content.pages', { count: pageCount })}</small> : null}
-                </div>
+                <img src={thumbnailUrl} alt="" loading="lazy" className={displayType === 'pdf' ? 'content-card-pdf-thumbnail' : undefined} />
               ) : (
                 <div className="content-card-media-fallback">
                   <TypeIcon type={displayType} />
@@ -235,56 +218,39 @@ export function ContentCard({ item, onClick, onPlan, onShare, onArchive, onResto
               )}
               {isYouTubeVideo && <YouTubeThumbnailMark />}
             </div>
-            {(onPlan || onShare || onArchive || onRestore) && (
-              <div className="content-card-quick-actions" onClick={(event) => event.stopPropagation()}>
-                {onPlan && (
-                  <button type="button" onClick={onPlan} aria-label={t('content.planIt')} title={t('content.planIt')}>
-                    <CalendarClock size={15} />
-                  </button>
-                )}
-                {onShare && (
-                  <button type="button" onClick={onShare} aria-label={t('content.share')} title={t('content.share')}>
-                    <Share2 size={15} />
-                  </button>
-                )}
-                {(onArchive || onRestore) && <button type="button" disabled={updating}
-                  onClick={() => { snapTo(0); (onRestore || onArchive)?.(); }}
-                  aria-label={t(onRestore ? 'content.restoreToLibrary' : 'content.archive')}
-                  title={t(onRestore ? 'content.restoreToLibrary' : 'content.archive')}>
-                  {onRestore ? <ArchiveRestore size={15} aria-hidden="true" /> : <Archive size={15} aria-hidden="true" />}
-                </button>}
+            <div className="content-card-body">
+              <h3 className="content-card-title" dir="auto" title={title}>{title}</h3>
+              <div className="content-card-meta-row">
+                <ContentMetadataBadges language={item.language} subject={!item.language ? t('myContents.unknownLanguage') : null} level={level}
+                  duration={durationLabel} pages={pageCount > 0 ? pageCount : undefined}
+                  subtitles={item.has_subtitles && (displayType === 'video' || isPodcast)} />
               </div>
-            )}
-          </div>
-
-          <div className="content-card-body">
-            <div className="content-card-meta-row">
-              <ContentMetadataBadges language={item.language} subject={!item.language ? t('myContents.unknownLanguage') : null} level={level} duration={durationLabel}
-                subtitles={item.has_subtitles && (displayType === 'video' || isPodcast)} />
-              {item.club_names?.map((club, index) => <span className="content-card-club-badge" key={`${item.club_ids?.[index] || club}`}><UsersRound size={12} aria-hidden="true" /><span>{club}</span></span>)}
-              {!isYouTubeVideo && displayType !== 'pdf' && <span className={`content-card-type content-card-type--${displayType}`}>
-                <TypeIcon type={displayType} />{t(`content.types.${displayType}`)}
-              </span>}
+              <div className="content-card-subtitle">
+                <bdi title={source}>{source}</bdi>
+                {!!item.club_names?.length && <span className="content-card-club-badge" title={item.club_names.join(', ')}>
+                  <UsersRound size={12} aria-hidden="true" /><span>{item.club_names.join(', ')}</span>
+                </span>}
+                {podcastResume && <span>{t('podcast.resumeAt', { time: podcastResume })}</span>}
+                {progressLabel && <span>{progressLabel}</span>}
+              </div>
+              {hasCoverage && <HeatmapBar
+                data={{ bucket_count: bucketCount, buckets }}
+                markerRatio={markerRatio}
+                ariaLabel={t(displayType === 'video' ? 'content.watchCoverageTimeline' : 'content.readCoverageTimeline')}
+                className="content-card-timeline"
+                style={{ height: 3 }}
+              />}
             </div>
-            <h3 className="content-card-title">{title}</h3>
-            {(usefulDescription || publishedLabel) && <p className="content-card-description" dir="auto">{usefulDescription || publishedLabel}</p>}
-            <div className="content-card-subtitle">
-              <span>{isPodcast && !item.author_channel ? t('podcast.title') : source}</span>
-              {isPodcast ? (
-                podcastResume && <span>{t('podcast.resumeAt', { time: podcastResume })}</span>
-              ) : (
-                <span>{t(displayType === 'video' ? 'content.progressWatched' : 'content.progressRead', {
-                  percent: Math.round(progressRatio * 100),
-                })}</span>
-              )}
-            </div>
-            {!isPodcast && <HeatmapBar
-              data={{ bucket_count: bucketCount, buckets }}
-              markerRatio={markerRatio}
-              ariaLabel={t(displayType === 'video' ? 'content.watchCoverageTimeline' : 'content.readCoverageTimeline')}
-              className="content-card-timeline"
-            />}
           </div>
+          {onActions && <button
+            type="button"
+            className="content-card-options"
+            aria-label={t('content.itemActions')}
+            aria-haspopup="dialog"
+            title={t('content.itemActions')}
+            onClick={(event) => { snapTo(0); onActions(event.currentTarget); }}>
+            <MoreHorizontal size={19} aria-hidden="true" />
+          </button>}
         </article>
       </div>
 

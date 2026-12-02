@@ -785,7 +785,9 @@ export interface MyContentsResponse {
 export interface PodcastOpenResponse {
   title?: string;
   show?: string;
+  artwork_url?: string;
   audio_url: string;
+  embed_url?: string;
   source_url: string;
   share_url?: string;
   has_transcript: boolean;
@@ -801,6 +803,7 @@ export interface TranscriptCue {
 export interface PodcastTranscriptResponse {
   cues: TranscriptCue[];
   language?: string | null;
+  publisher_url?: string;
 }
 
 export interface PdfOpenResponse extends HeatmapData {

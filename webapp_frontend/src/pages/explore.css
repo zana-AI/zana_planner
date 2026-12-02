@@ -379,6 +379,9 @@
 
 .content-library-sheet-note { margin: 0 0 14px; color: var(--fg-muted); font-size: 13px; line-height: 1.5; }
 .content-library-sheet-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.content-library-item-actions { display: grid; gap: 5px; }
+.content-library-item-actions > .btn { justify-content: flex-start; gap: 10px; min-height: 44px; }
+.content-library-item-actions > .content-library-sheet-note { margin: 6px 0 0; overflow-wrap: anywhere; }
 .content-library-share-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
 .content-library-share-fields label { display: grid; gap: 5px; color: var(--fg-muted); font-size: 12px; }
 .content-library-share-fields select { width: 100%; min-height: 42px; padding: 0 9px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--fg); font: inherit; }

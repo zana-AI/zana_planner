@@ -34,7 +34,7 @@
     .watch-header {
       display: flex; align-items: center; gap: 6px; direction: ltr;
       min-height: 48px; margin: 0 calc(-1 * var(--watch-pad-right)) 0 calc(-1 * var(--watch-pad-left));
-      padding: 6px 8px; border-bottom: 1px solid rgba(237,243,255,.08);
+      padding: 2px 8px; border-bottom: 1px solid rgba(237,243,255,.08);
       background: rgba(9,15,31,.92);
       -webkit-user-select: none; user-select: none;
     }
@@ -61,19 +61,16 @@
     .video-wrap { position: relative; width: 100%; aspect-ratio: 16 / 9; min-height: 200px; overflow: hidden; }
     .video-wrap iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0; }
     .video-status { margin: 0; padding: 6px 12px; text-align: center; color: #b6c1d5; font-size: 13px; }
-    .watch-captions { display: flex; align-items: center; gap: 8px; padding: 5px 12px; border-top: 1px solid var(--app-border); background: #0c1527; }
-    .watch-caption-line { flex: 1; height: 2.6em; min-width: 0; margin: 0; overflow-y: auto; overflow-wrap: anywhere; text-align: center; font-size: var(--transcript-font-size); line-height: 1.3; }
-    .watch-caption-line .transcript-word { padding: 0 1px; touch-action: manipulation; }
-    .watch-caption-line.is-off { visibility: hidden; }
-    .watch-captions > button { min-height: 44px; padding: 0 10px; border: 1px solid var(--app-border); border-radius: 8px; background: transparent; color: #edf3ff; font: inherit; font-size: 13px; cursor: pointer; }
-    .watch-captions > button[aria-pressed="true"], .watch-captions #watchTranscriptToggle[aria-expanded="true"] { background: #1d3456; }
+    .watch-tools { display: flex; flex-shrink: 0; gap: 4px; margin-inline-start: auto; }
+    .watch-tools > button { min-width: 44px; min-height: 44px; padding: 0 8px; border: 1px solid var(--app-border); border-radius: 8px; background: transparent; color: #edf3ff; font: inherit; font-size: 13px; cursor: pointer; }
+    .watch-tools > button[aria-pressed="true"], .watch-tools > button[aria-expanded="true"] { background: #1d3456; color: #dceaff; }
+    #watchCaptionToggle { font-weight: 750; }
+    .watch-captions { padding: 4px 12px; border-top: 1px solid var(--app-border); background: #0c1527; }
+    .watch-caption-line { max-height: 2.7em; margin: 0; overflow-y: auto; overflow-wrap: anywhere; text-align: center; font-size: var(--transcript-font-size); line-height: 1.35; }
+    .watch-caption-line .transcript-word { touch-action: manipulation; }
     #watchTranscriptToggle { display: none; }
     @media (orientation: landscape) {
       .watch-player .video-wrap { max-height: max(200px, calc(var(--watch-viewport-height) - 138px)); }
-    }
-    @media (max-width: 440px) and (orientation: portrait) {
-      .watch-captions { flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
-      .watch-caption-line { flex: 0 0 100%; }
     }
     .progress-container {
       margin-top: 6px;
@@ -91,7 +88,7 @@
       border-radius: 3px;
       opacity: 0.78;
     }
-    .watch-summary, .transcript-wrap { position: relative; margin-top: 14px; }
+    .watch-summary, .transcript-wrap { position: relative; margin-top: 10px; }
     .watch-summary { border: 1px solid var(--app-border); border-radius: 12px; background: var(--app-panel); }
     .watch-summary summary { cursor: pointer; min-height: 44px; padding: 12px 14px; font-size: 14px; font-weight: 750; }
     .watch-summary p { margin: 0; padding: 0 14px 14px; color: #dceaff; font-size: 15px; line-height: 1.65; }
@@ -113,12 +110,12 @@
     .transcript-follow { align-self: center; display: block; min-height: 36px; margin: 6px auto 0; padding: 0 12px; border: 1px solid var(--app-border); border-radius: 8px; background: #1d3456; color: #edf3ff; font: inherit; font-size: 13px; cursor: pointer; }
     .transcript-status { padding: 0 14px 12px; color: rgba(237,243,255,.65); font-size: 13px; line-height: 1.5; }
     .transcript-retry { margin-inline-start: 8px; border: 0; background: transparent; color: var(--app-accent); font: inherit; text-decoration: underline; cursor: pointer; }
-    .transcript-cue { display: grid; grid-template-columns: 44px 1fr; gap: 8px; width: 100%; padding: 6px 12px; border-bottom: 1px solid rgba(170,196,238,.08); background: transparent; color: rgba(237,243,255,.78); text-align: start; font: inherit; font-size: 13px; }
+    .transcript-cue { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 6px; width: 100%; padding: 5px 10px; border-bottom: 1px solid rgba(170,196,238,.08); background: transparent; color: rgba(237,243,255,.78); text-align: start; font: inherit; font-size: 13px; }
     .transcript-cue:hover, .transcript-cue:focus-within { background: rgba(99,167,247,.12); color: #fff; outline: none; }
     .transcript-jump { align-self: start; padding: 0; border: 0; background: transparent; color: var(--app-accent); font: inherit; font-size: 12px; text-align: start; cursor: pointer; }
     .transcript-jump:hover, .transcript-jump:focus-visible { text-decoration: underline; outline: none; }
     .transcript-text { min-width: 0; font-size: var(--transcript-font-size); line-height: 1.45; }
-    .transcript-word { padding: 1px 2px; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+    .transcript-word { padding: 0 1px; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
     /* Hover only hints that a word is tappable; nothing opens until a click. */
     .transcript-word:hover { text-decoration: underline; text-decoration-color: rgba(99,167,247,.6); text-underline-offset: 3px; }
     .transcript-word:focus-visible, .transcript-word.is-selected { background: rgba(99,167,247,.28); color: #fff; outline: none; }
@@ -203,8 +200,6 @@
       .watch-layout.transcript-closed { grid-template-columns: minmax(0, 1fr); }
       .watch-player { margin: 0; overflow: hidden; border-radius: 10px; }
       .watch-layout:not(.transcript-closed) .watch-player { position: sticky; top: max(8px, var(--watch-safe-top)); }
-      .watch-captions { justify-content: flex-end; }
-      .watch-caption-line.is-off { display: none; }
       #watchTranscriptToggle { display: inline-block; }
       .watch-summary, .transcript-wrap { margin-block-start: 8px; }
       .transcript summary { padding-inline-end: 112px; }
@@ -217,6 +212,10 @@
   <header class="watch-header">
     <button id="backBtn" class="watch-back" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m7 7-7-7 7-7"/></svg></button>
     <div id="videoTitle" class="video-title" dir="auto" hidden></div>
+    <div id="watchTools" class="watch-tools" hidden>
+      <button id="watchCaptionToggle" type="button" aria-pressed="true" aria-controls="watchCaptions">CC</button>
+      <button id="watchTranscriptToggle" type="button" aria-controls="watchTranscript" aria-expanded="true" dir="auto"></button>
+    </div>
   </header>
   <aside id="watchAuthNotice" hidden style="margin:12px 14px;padding:12px 14px;border:1px solid #29405f;border-radius:12px;background:#101d35" role="status">
     <span id="watchAuthMessage"></span> <a id="watchSignIn" style="color:#55c5ff;font-weight:600"></a>
@@ -229,8 +228,6 @@
       <p id="videoStatus" class="video-status" role="status"></p>
       <div id="watchCaptions" class="watch-captions" hidden>
         <p id="watchCaptionLine" class="watch-caption-line" dir="auto"></p>
-        <button id="watchCaptionToggle" type="button" aria-pressed="true" aria-controls="watchCaptionLine"></button>
-        <button id="watchTranscriptToggle" type="button" aria-controls="watchTranscript" aria-expanded="true"></button>
       </div>
     </div>
     <div class="watch-reading">
@@ -437,13 +434,18 @@
   // what is new since the last one — that is what makes reporting often safe.
   var unsentSegments = [];
   var captionLine = document.getElementById('watchCaptionLine');
+  var captionStrip = document.getElementById('watchCaptions');
   var captionCue = null;
   var captionToggle = document.getElementById('watchCaptionToggle');
   var captionPreference = 'xaana-watch-captions';
-  captionToggle.textContent = copy.watchCaptions;
+  captionToggle.setAttribute('aria-label', copy.watchCaptions);
+  captionToggle.title = copy.watchCaptions;
+  function syncCaptionStrip() {
+    captionStrip.hidden = captionToggle.getAttribute('aria-pressed') !== 'true' || !captionCue || !captionCue.text;
+  }
   function setWatchCaptions(enabled) {
     captionToggle.setAttribute('aria-pressed', String(enabled));
-    captionLine.classList.toggle('is-off', !enabled);
+    syncCaptionStrip();
   }
   try { setWatchCaptions(localStorage.getItem(captionPreference) !== 'off'); } catch (_) {}
   captionToggle.addEventListener('click', function() {
@@ -856,6 +858,7 @@
     if (active) renderInteractiveText(captionLine, active.text, active);
     else captionLine.textContent = '';
     captionLine.scrollTop = 0;
+    syncCaptionStrip();
   }
 
   function startFollowing() {
@@ -965,7 +968,7 @@
         activeCueIndex = -1;
         videoSummary.hidden = false;
         captionLine.lang = data.language || '';
-        document.getElementById('watchCaptions').hidden = false;
+        document.getElementById('watchTools').hidden = false;
         function jumpToCue(index) {
           if (player && typeof player.seekTo === 'function') { player.seekTo(cues[index].start, true); player.playVideo(); }
           setTranscriptFollowing(true);

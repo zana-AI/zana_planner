@@ -21,13 +21,13 @@ test('restore preserves completed, partial and unwatched states', () => {
 
 test('archive is visible and reversible, not a delete-only gesture', () => {
   const card = fs.readFileSync('src/components/ContentCard.tsx', 'utf8');
-  assert.match(card, /className="content-card-archive-action"/);
-  assert.match(card, /event\.stopPropagation\(\)/);
+  assert.match(card, /className="content-card-options"/);
+  assert.match(card, /className="content-card-swipe-archive"/);
   assert.match(card, /disabled=\{updating\}/);
   assert.doesNotMatch(card, /Trash2|RemoveContentConfirmModal/);
   const page = fs.readFileSync('src/pages/MyContentsPage.tsx', 'utf8');
   assert.match(page, /key: 'archived', label: 'archived'/);
-  assert.match(page, /onRestore=\{item.status === 'archived'/);
+  assert.match(page, /setArchived\(actionsItem, false\)/);
   assert.match(page, /restoredLibraryStatus\(item\)/);
   assert.match(page, /mutationInFlight\.current/);
   assert.doesNotMatch(page, /deleteContent|deleteUserContent/);

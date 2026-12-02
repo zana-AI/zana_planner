@@ -29,6 +29,7 @@ export function PodcastPage({ contentId, clubId }: { contentId: string; clubId?:
   const [shareStatus, setShareStatus] = useState('');
   const [loadAttempt, setLoadAttempt] = useState(0);
   const cues = captions?.cues;
+  const episodeTitle = item?.title || t('podcast.title');
 
   useEffect(() => {
     if (!contentId) return;
@@ -45,13 +46,34 @@ export function PodcastPage({ contentId, clubId }: { contentId: string; clubId?:
   }, [clubId, contentId, loadAttempt]);
 
   useEffect(() => {
-    if (!item?.has_transcript) return;
+    if (!item?.audio_url) return;
     let active = true;
     apiClient.getPodcastTranscript(contentId, clubId)
       .then((response) => { if (active) setCaptions(response); })
       .catch(() => { if (active) setCaptionsFailed(true); });
     return () => { active = false; };
   }, [clubId, contentId, item]);
+
+  useEffect(() => {
+    if (!item) return;
+    const previousTitle = document.title;
+    const pageTitle = `${episodeTitle} · Xaana`;
+    document.title = pageTitle;
+    const session = navigator.mediaSession;
+    let metadata: MediaMetadata | undefined;
+    if (item.audio_url && session && typeof MediaMetadata === 'function') {
+      metadata = new MediaMetadata({
+        title: episodeTitle,
+        artist: item.show || '',
+        artwork: item.artwork_url ? [{ src: item.artwork_url }] : [{ src: '/assets/xaana_icon_dark.png', type: 'image/png' }],
+      });
+      session.metadata = metadata;
+    }
+    return () => {
+      if (document.title === pageTitle) document.title = previousTitle;
+      if (metadata && session?.metadata === metadata) session.metadata = null;
+    };
+  }, [episodeTitle, item]);
 
   const savePosition = (interval = 0.5, media = audio.current) => {
     const position = media?.currentTime;
@@ -92,10 +114,25 @@ export function PodcastPage({ contentId, clubId }: { contentId: string; clubId?:
   return (
     <main className="podcast-page">
       <header className="podcast-header">
-        <Link className="pdf-reader-icon-btn" to="/my-contents" aria-label={t('pdfReader.backToLibrary')}>
-          <ArrowLeft size={18} />
+        <Link className="podcast-icon" to="/my-contents" aria-label={t('pdfReader.backToLibrary')} title={t('pdfReader.backToLibrary')}>
+          <ArrowLeft size={18} aria-hidden="true" />
         </Link>
-        <h1 dir="auto">{item?.title || t('podcast.title')}</h1>
+        <div className="podcast-heading">
+          <h1 dir="auto" title={episodeTitle}>{episodeTitle}</h1>
+          {item?.show && <p dir="auto">{item.show}</p>}
+        </div>
+        {item?.share_url && (
+          <button className="podcast-icon" type="button" onClick={() => void copyEpisode()}
+            aria-label={t('podcast.copyLink')} title={t('podcast.copyLink')}>
+            <Link2 size={17} aria-hidden="true" />
+          </button>
+        )}
+        {item?.source_url && (
+          <a className="podcast-icon" href={item.source_url} target="_blank" rel="noopener noreferrer"
+            aria-label={t('podcast.openSource')} title={t('podcast.openSource')}>
+            <ExternalLink size={17} aria-hidden="true" />
+          </a>
+        )}
       </header>
       {openFailed ? (
         <div className="podcast-player">
@@ -105,7 +142,6 @@ export function PodcastPage({ contentId, clubId }: { contentId: string; clubId?:
       ) : !item ? <p className="podcast-player" role="status">{t('common.loading')}</p> : (
         <>
           <section className="podcast-player" aria-label={t('podcast.title')}>
-            {item.show && <p className="podcast-show" dir="auto">{item.show}</p>}
             {item.audio_url && (
               <audio
                 ref={audio}
@@ -129,21 +165,20 @@ export function PodcastPage({ contentId, clubId }: { contentId: string; clubId?:
                 onError={() => { setPlayFailed(true); setCanSeek(false); }}
               />
             )}
-            {(!item.audio_url || playFailed) && <p role="status">{t('podcast.sourceOnly')}</p>}
+            {!item.audio_url && item.embed_url && <iframe
+              className="podcast-embed"
+              src={item.embed_url}
+              title={episodeTitle}
+              allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+              allowFullScreen
+            />}
+            {((!item.audio_url && !item.embed_url) || playFailed) && <p role="status">{t('podcast.sourceOnly')}</p>}
             {saveFailed && <p role="status">{t('podcast.saveFailed')}</p>}
-            <div className="podcast-actions">
-              {item.source_url && <a className="btn btn-ghost" href={item.source_url} target="_blank" rel="noopener noreferrer">
-                <ExternalLink size={15} />{t('podcast.openSource')}
-              </a>}
-              {item.share_url && <button className="btn btn-ghost" type="button" onClick={() => void copyEpisode()}>
-                <Link2 size={15} />{t('podcast.copyLink')}
-              </button>}
-            </div>
             {shareStatus && <p role="status">{shareStatus}</p>}
           </section>
-          {item.audio_url && <PodcastTranscript contentId={contentId} clubId={clubId} cues={cues}
-            language={captions?.language} activeCue={activeCue} canSeek={canSeek} hasTranscript={item.has_transcript}
-            loadFailed={captionsFailed} onPause={() => audio.current?.pause()} onSeek={(index) => {
+          {!!cues?.length && <PodcastTranscript contentId={contentId} clubId={clubId} cues={cues}
+            language={captions?.language} activeCue={activeCue} canSeek={canSeek}
+            onPause={() => audio.current?.pause()} onSeek={(index) => {
               const media = audio.current;
               if (!media?.readyState || !cues) return;
               rememberPosition.current = true;
@@ -151,6 +186,17 @@ export function PodcastPage({ contentId, clubId }: { contentId: string; clubId?:
               setActiveCue(index);
               void media.play().catch(() => undefined);
             }} />}
+          {item.audio_url && !cues?.length && (
+            <div className="podcast-transcript-note">
+              {captions?.publisher_url && (
+                <a href={captions.publisher_url} target="_blank" rel="noopener noreferrer">
+                  {t('podcast.publisherTranscript')} <ExternalLink size={14} aria-hidden="true" />
+                </a>
+              )}
+              <p role="status">{t(captionsFailed ? 'podcast.captionsFailed'
+                : captions ? 'podcast.noTranscript' : 'podcast.checkingTranscript')}</p>
+            </div>
+          )}
         </>
       )}
     </main>

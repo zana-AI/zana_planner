@@ -9,8 +9,8 @@
 .app-header-v2 {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px 16px 12px;
+  gap: 8px;
+  padding: max(3px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 3px max(12px, env(safe-area-inset-left));
   background: var(--bg);
   border-bottom: 1px solid var(--border);
   position: sticky;
@@ -19,16 +19,28 @@
 }
 
 .app-header-v2 .brand {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  cursor: pointer;
+}
+
+.app-header-v2 .brand::before {
+  content: '';
   width: 32px;
   height: 32px;
   border-radius: var(--r-pill);
-  flex: 0 0 32px;
   background:
     radial-gradient(circle at 30% 30%, #67E8F9 0%, transparent 55%),
     radial-gradient(circle at 70% 70%, #A78BFA 0%, transparent 55%),
     var(--surface);
   border: 1px solid rgba(167, 139, 250, 0.40);
-  cursor: pointer;
 }
 
 .app-header-v2 .titles { flex: 1; min-width: 0; }
@@ -36,7 +48,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 10px;
   flex-shrink: 0;
   border: 1px solid var(--border);
@@ -68,8 +80,8 @@
 }
 
 .app-header-v2 .avatar {
-  width: 32px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
   border-radius: var(--r-pill);
   background: var(--surface);
   border: 1px solid var(--border);
@@ -82,8 +94,8 @@
 }
 
 .app-header-v2 .icon-btn-v2 {
-  width: 32px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
   border-radius: var(--r-8);
   background: transparent;
   border: 1px solid transparent;
@@ -183,11 +195,14 @@
   max-width: none;
   margin: 0;
   padding: 0;
-  padding-bottom: calc(var(--bottom-nav-h) + 72px + env(safe-area-inset-bottom));
 }
 
 .dashboard .dashboard-main {
   min-width: 0;
+}
+
+.dashboard:has(.focus-bar) .dashboard-main {
+  padding-bottom: calc(var(--bottom-nav-h) + 124px + env(safe-area-inset-bottom));
 }
 
 .dashboard .overall-actions {
@@ -217,7 +232,7 @@
     align-items: flex-start;
     max-width: 1400px;
     margin: 0 auto;
-    padding: 1rem 1rem 180px;
+    padding: 4px 1rem 0;
   }
 
   .dashboard .dashboard-main {

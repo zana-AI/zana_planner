@@ -8,12 +8,10 @@ import type { TranscriptCue } from '../types';
 interface PodcastTranscriptProps {
   contentId: string;
   clubId?: string;
-  cues?: TranscriptCue[];
+  cues: TranscriptCue[];
   language?: string | null;
   activeCue: number;
   canSeek: boolean;
-  hasTranscript: boolean;
-  loadFailed: boolean;
   onSeek: (index: number) => void;
   onPause: () => void;
 }
@@ -42,7 +40,7 @@ function tokenize(text: string, segmenter?: Intl.Segmenter) {
 }
 
 export function PodcastTranscript({
-  contentId, clubId, cues, language, activeCue, canSeek, hasTranscript, loadFailed, onSeek, onPause,
+  contentId, clubId, cues, language, activeCue, canSeek, onSeek, onPause,
 }: PodcastTranscriptProps) {
   const { t, i18n } = useTranslation();
   const list = useRef<HTMLDivElement>(null);
@@ -60,17 +58,16 @@ export function PodcastTranscript({
   const targetLanguage = captionLanguage === 'en' || ((i18n.language || 'en').startsWith('fa') && captionLanguage !== 'fa') ? 'fa' : 'en';
   const rows = useMemo(() => {
     const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'word' }) : undefined;
-    return cues?.map((cue) => tokenize(cue.text, segmenter));
+    return cues.map((cue) => tokenize(cue.text, segmenter));
   }, [cues]);
 
   useEffect(() => {
-    if (!hasTranscript) return;
     let active = true;
     apiClient.getContentWords(contentId).then(({ items }) => {
       if (active) setSavedWords((previous) => new Set([...previous, ...items.map(({ front }) => wordKey(front))]));
     }).catch(() => undefined);
     return () => { active = false; };
-  }, [contentId, hasTranscript]);
+  }, [contentId]);
 
   useEffect(() => {
     if (!following) return;
@@ -182,36 +179,30 @@ export function PodcastTranscript({
           </div>
         </div>
       )}
-      {!hasTranscript || cues?.length === 0 || loadFailed ? (
-        <p role="status">{t(loadFailed ? 'podcast.captionsFailed' : 'podcast.noTranscript')}</p>
-      ) : !rows || !cues ? <p role="status">{t('common.loading')}</p> : (
-        <>
-          <div ref={list} className="podcast-cues" tabIndex={0} role="region" aria-label={t('podcast.transcript')}
-            onWheel={pauseFollowing} onTouchMove={pauseFollowing}
-            onKeyDown={(event) => {
-              if (event.target === event.currentTarget && ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' '].includes(event.key)) pauseFollowing();
-            }}>
-            {rows.map((tokens, row) => (
-              <div className="podcast-cue" key={row} aria-current={row === activeCue ? 'true' : undefined}>
-                <button type="button" className="podcast-cue-time" disabled={!canSeek}
-                  aria-label={t('podcast.playFrom', { time: formatTime(cues[row].start) })}
-                  onClick={() => { clearWord(); setFollowing(true); onSeek(row); }}>
-                  <time dir="ltr">{formatTime(cues[row].start)}</time>
-                </button>
-                <span dir="auto">
-                  {tokens.map(({ text, isWord }, token) => isWord && /^\p{L}/u.test(text) && text.length <= 120 ? (
-                    <button type="button" className="podcast-word" key={token}
-                      aria-pressed={selection?.row === row && selection.token === token}
-                      data-saved={savedWords.has(wordKey(text)) || undefined}
-                      onClick={(event) => selectWord(text, cues[row], row, token, event.currentTarget)}>{text}</button>
-                  ) : <span key={token}>{text}</span>)}
-                </span>
-              </div>
-            ))}
+      <div ref={list} className="podcast-cues" tabIndex={0} role="region" aria-label={t('podcast.transcript')}
+        onWheel={pauseFollowing} onTouchMove={pauseFollowing}
+        onKeyDown={(event) => {
+          if (event.target === event.currentTarget && ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' '].includes(event.key)) pauseFollowing();
+        }}>
+        {rows.map((tokens, row) => (
+          <div className="podcast-cue" key={row} aria-current={row === activeCue ? 'true' : undefined}>
+            <button type="button" className="podcast-cue-time" disabled={!canSeek}
+              aria-label={t('podcast.playFrom', { time: formatTime(cues[row].start) })}
+              onClick={() => { clearWord(); setFollowing(true); onSeek(row); }}>
+              <time dir="ltr">{formatTime(cues[row].start)}</time>
+            </button>
+            <span dir="auto">
+              {tokens.map(({ text, isWord }, token) => isWord && /^\p{L}/u.test(text) && text.length <= 120 ? (
+                <button type="button" className="podcast-word" key={token}
+                  aria-pressed={selection?.row === row && selection.token === token}
+                  data-saved={savedWords.has(wordKey(text)) || undefined}
+                  onClick={(event) => selectWord(text, cues[row], row, token, event.currentTarget)}>{text}</button>
+              ) : <span key={token}>{text}</span>)}
+            </span>
           </div>
-          {!following && <button className="btn btn-ghost podcast-follow" type="button" onClick={() => setFollowing(true)}>{t('podcast.followPlayback')}</button>}
-        </>
-      )}
+        ))}
+      </div>
+      {!following && <button className="btn btn-ghost podcast-follow" type="button" onClick={() => setFollowing(true)}>{t('podcast.followPlayback')}</button>}
     </details>
   );
 }

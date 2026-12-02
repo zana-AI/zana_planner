@@ -95,7 +95,7 @@ class ContentResolveService:
             estimated_read_seconds = int(duration_hours * 3600)
 
         author_channel = metadata.get("channel") or None
-        thumbnail_url = None
+        thumbnail_url = link_meta.get("thumbnail_url") if url_type == "podcast" else None
 
         # ContentService has already fetched YouTube metadata. Reuse it instead
         # of making a second yt-dlp/Data API request for every saved link.

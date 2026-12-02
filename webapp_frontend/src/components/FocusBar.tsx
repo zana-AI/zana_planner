@@ -330,9 +330,9 @@ export function FocusBar({ promisesData, onSessionComplete }: FocusBarProps) {
   const isTelegramMiniApp = typeof window !== 'undefined' && !!window.Telegram?.WebApp;
 
   return (
-    <div className={`focus-bar focus-bar-active ${isRunning ? 'running' : isPaused ? 'paused' : 'finished'}`}>
+    <div className={`focus-bar ${isRunning ? 'running' : isPaused ? 'paused' : 'finished'}`}>
       <div className="focus-bar-content">
-        <div className="focus-session-info">
+        {!isFinished && <div className="focus-session-info">
           <div className="focus-promise-name">{getPromiseText()}</div>
           <div className="focus-timer-display">
             <div className="focus-time">{formatTime(remainingSeconds)}</div>
@@ -352,7 +352,7 @@ export function FocusBar({ promisesData, onSessionComplete }: FocusBarProps) {
               </svg>
             </div>
           </div>
-        </div>
+        </div>}
 
         <div className={`focus-controls ${isFinished ? 'finished' : ''}`}>
           {isRunning ? (

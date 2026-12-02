@@ -21,18 +21,18 @@ interface ShellPageMeta {
 
 function getShellPageMeta(pathname: string): ShellPageMeta {
   if (pathname === '/dashboard') {
-    return { key: 'dashboard', hasSubtitle: true };
+    return { key: 'dashboard' };
   }
   if (pathname === '/community') {
     return { key: 'clubs', showBack: true, fallbackRoute: '/explore?type=clubs' };
   }
   if (pathname === '/explore') {
-    return { key: 'explore', hasSubtitle: true };
+    return { key: 'explore' };
   }
   // A subject page keeps Explore's header and adds a back arrow; the subject's
   // own name is the page's heading, where the catalog title is already known.
   if (pathname.startsWith('/explore/')) {
-    return { key: 'explore', hasSubtitle: true, showBack: true, fallbackRoute: '/explore' };
+    return { key: 'explore', showBack: true, fallbackRoute: '/explore' };
   }
   if (pathname === '/challenges') {
     return { key: 'challenges', hasSubtitle: true };
@@ -51,7 +51,7 @@ function getShellPageMeta(pathname: string): ShellPageMeta {
   }
   if (pathname === '/my-contents') {
     // A primary tab now, so no back button — there is nothing to go back to.
-    return { key: 'library', hasSubtitle: true };
+    return { key: 'library' };
   }
   if (pathname === '/admin') {
     return { key: 'admin', showBack: true, fallbackRoute: '/dashboard' };
@@ -184,12 +184,13 @@ export function Navigation(_props: NavigationProps) {
   // `/c/*` is the public club landing page — a standalone page with its own
   // header, shown to visitors who may not have an account. App chrome there
   // would frame it as an app screen and distract from its single CTA.
-  const isPublicClubPage = location.pathname.startsWith('/c/');
+  const isStandalonePage = location.pathname.startsWith('/c/')
+    || ['/privacy', '/terms', '/dev-admin'].includes(location.pathname);
   // The PDF reader is an immersive page, like the video player: its own slim
   // bar has Back, and the app header and tabs would only take reading space.
   const isImmersiveReader = ['/pdf-reader', '/podcast'].includes(location.pathname);
 
-  if (!isAuthenticated || location.pathname === '/' || isScreenshotRoute || isPublicClubPage || isImmersiveReader) return null;
+  if (!isAuthenticated || location.pathname === '/' || isScreenshotRoute || isStandalonePage || isImmersiveReader) return null;
 
   const displayName =
     userInfo?.first_name ||
