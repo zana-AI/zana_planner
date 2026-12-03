@@ -18,10 +18,12 @@
       --app-border: rgba(170, 196, 238, 0.16);
       --app-accent: #63a7f7;
       --transcript-font-size: 15px;
+      --caption-leading: 1.35;
       --watch-viewport-height: 100dvh;
       --watch-pad-left: max(12px, env(safe-area-inset-left, 0px));
       --watch-pad-right: max(12px, env(safe-area-inset-right, 0px));
     }
+    :root:lang(fa) { --caption-leading: 1.6; line-height: 1.6; }
     body {
       margin: 0;
       min-height: 100vh;
@@ -66,7 +68,8 @@
     .watch-tools > button[aria-pressed="true"], .watch-tools > button[aria-expanded="true"] { background: #1d3456; color: #dceaff; }
     #watchCaptionToggle { font-weight: 750; }
     .watch-captions { padding: 4px 12px; border-top: 1px solid var(--app-border); background: #0c1527; }
-    .watch-caption-line { max-height: 2.7em; margin: 0; overflow-y: auto; overflow-wrap: anywhere; text-align: center; font-size: var(--transcript-font-size); line-height: 1.35; }
+    .watch-caption-line { max-height: calc(2em * var(--caption-leading)); margin: 0; overflow-y: auto; overflow-wrap: anywhere; text-align: center; font-size: var(--transcript-font-size); line-height: var(--caption-leading); }
+    :lang(fa) .transcript-text, .transcript-text:lang(fa) { line-height: 1.6; }
     .watch-caption-line .transcript-word { touch-action: manipulation; }
     #watchTranscriptToggle { display: none; }
     @media (orientation: landscape) {
@@ -315,23 +318,23 @@
     back: 'بازگشت', closeWord: 'بستن',
     listen: 'تلفظ', save: 'ذخیره کارت', saved: 'ذخیره شد',
     connecting: 'در حال اتصال به یوتیوب…',
-    watched: 'بخش‌های دیده‌شده', transcript: 'زیرنویس', transcriptFontSize: 'اندازهٔ متن زیرنویس',
-    transcriptSettings: 'تنظیمات زیرنویس', resumeWatched: 'رفتن به آخرین بخش دیده‌شده',
+    watched: 'بخش‌های تماشاشده', transcript: 'زیرنویس', transcriptFontSize: 'اندازه زیرنویس',
+    transcriptSettings: 'تنظیمات زیرنویس', resumeWatched: 'ادامه تماشا',
     watchCaptions: 'زیرنویس زانا',
-    fullTranscript: 'متن کامل', followPlayback: 'دنبال کردن پخش',
+    fullTranscript: 'متن کامل', followPlayback: 'همگام با پخش',
     fetchingSubtitles: 'در حال دریافت زیرنویس…',
-    noSubtitles: 'برای این ویدیو زیرنویسی پیدا نشد. بدون زیرنویس هم می‌تونی تماشاش کنی.',
-    subtitlesFailed: 'زیرنویس باز نشد. می‌تونی دوباره امتحان کنی یا فعلاً بدون زیرنویس ببینی.',
-    subtitlesDelayed: 'آماده شدن زیرنویس کمی طول کشیده. چند لحظه دیگه دوباره امتحان کن.',
-    checkAgain: 'بررسی دوباره',
-    videoSummary: 'خلاصهٔ ویدیو', summaryLoading: 'در حال آماده‌سازی خلاصه از زیرنویس…',
-    summaryUnavailable: 'خلاصهٔ این ویدیو در دسترس نیست.',
-    videoUnavailable: 'ویدیو اینجا پخش نشد، ولی می‌تونی از زیرنویس پایین استفاده کنی.',
-    existingKept: 'این کارت رو از قبل داری',
-    savedTitle: 'کلمه‌های ذخیره‌شده از این ویدیو', clubSavedTitle: 'کارت‌های باشگاه از این ویدیو', savedBy: 'ذخیره‌شده توسط', review: 'مرور کارت‌ها ←', building: 'در حال ساخت کارت…',
-    loading: 'در حال ترجمه…', unavailable: 'ترجمه در دسترس نیست', chooseWord: 'روی یک کلمه از زیرنویس بزن.',
-    signIn: 'برای ذخیرهٔ کارت، ویدیو رو از داخل زانا باز کن.', context: 'جمله',
-    clubActivity: 'پیشرفت باشگاه', viewProfile: 'نمایش نمایهٔ'
+    noSubtitles: 'این ویدیو زیرنویس ندارد.',
+    subtitlesFailed: 'زیرنویس بارگذاری نشد. دوباره امتحان کنید.',
+    subtitlesDelayed: 'زیرنویس هنوز آماده نیست. کمی بعد دوباره امتحان کنید.',
+    checkAgain: 'تلاش دوباره',
+    videoSummary: 'خلاصه ویدیو', summaryLoading: 'در حال آماده‌سازی خلاصه…',
+    summaryUnavailable: 'خلاصه در دسترس نیست.',
+    videoUnavailable: 'ویدیو پخش نشد. زیرنویس همچنان در دسترس است.',
+    existingKept: 'این کارت از قبل ذخیره شده است.',
+    savedTitle: 'واژه‌های ذخیره‌شده', clubSavedTitle: 'کارت‌های باشگاه', savedBy: 'ذخیره‌شده توسط', review: 'مرور کارت‌ها', building: 'در حال ساخت کارت…',
+    loading: 'در حال ترجمه…', unavailable: 'ترجمه در دسترس نیست', chooseWord: 'روی یک کلمه از زیرنویس بزنید.',
+    signIn: 'برای ذخیره کارت، ویدیو را از داخل زانا باز کنید.', context: 'جمله',
+    clubActivity: 'پیشرفت باشگاه', viewProfile: 'مشاهده پروفایل'
   } : {
     back: 'Back', closeWord: 'Close',
     listen: 'Listen', save: 'Save card', saved: 'Saved',
@@ -479,11 +482,11 @@
   var debugLog = document.getElementById('debugLog');
   if (debug && debugLog) debugLog.hidden = false;
 
+  var cueMinutes = new Intl.NumberFormat(uiLanguage === 'fa' ? 'fa-IR' : 'en', {useGrouping: false});
+  var cueSeconds = new Intl.NumberFormat(uiLanguage === 'fa' ? 'fa-IR' : 'en', {useGrouping: false, minimumIntegerDigits: 2});
   function formatCueTime(seconds) {
     var total = Math.max(0, Math.floor(Number(seconds) || 0));
-    var minutes = Math.floor(total / 60);
-    var secs = String(total % 60).padStart(2, '0');
-    return minutes + ':' + secs;
+    return cueMinutes.format(Math.floor(total / 60)) + ':' + cueSeconds.format(total % 60);
   }
 
   // --- transcript follow -----------------------------------------------

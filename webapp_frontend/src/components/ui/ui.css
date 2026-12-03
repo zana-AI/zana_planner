@@ -10,7 +10,7 @@
   font-family: var(--font-family-app);
   font-size: var(--font-size-md);
   font-weight: 600;
-  line-height: 1;
+  line-height: var(--lh-control, 1);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -284,6 +284,8 @@
 }
 
 .ui-bottom-nav-label {
+  line-height: var(--lh-control, normal);
+  letter-spacing: var(--tracking-flat);
   display: inline-flex;
   align-items: center;
   justify-content: center;

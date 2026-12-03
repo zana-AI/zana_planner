@@ -82,6 +82,18 @@ test('custom suggestion remains in the future when the autumn clock repeats an h
   assert.equal(plans[0].planned_start, '2026-10-25T02:00:00.000Z');
 });
 
+test('Persian Library uses localized sort labels with the existing sort values', async t => {
+  const {page} = await openApp(t, '/my-contents', 'fa');
+  await page.getByRole('button', { name: 'فیلترها', exact: true }).click();
+  const sort = page.getByRole('combobox', { name: 'مرتب‌سازی' });
+  assert.deepEqual(await sort.locator('option').allTextContents(), [
+    'جدیدترین', 'آخرین فعالیت', 'بیشترین پیشرفت', 'بر اساس عنوان',
+  ]);
+  await expect(sort).toHaveValue('added');
+  await sort.selectOption({ label: 'بیشترین پیشرفت' });
+  await expect(sort).toHaveValue('progress');
+});
+
 for (const lang of ['en', 'fa']) test('custom time is future, editable and confirmed explicitly: ' + lang, async t => {
   const {page, plans} = await openApp(t, '/my-contents', lang);
   const actions = page.locator('.content-card-options');

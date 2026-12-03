@@ -359,7 +359,7 @@ function ReviewPane({
             {pdfUrl ? (
               <a className="fc-moment" href={pdfUrl} onClick={(event) => event.stopPropagation()}>
                 <span className="fc-moment-play" aria-hidden="true">↗</span>
-                <span className="fc-moment-text">Open source PDF</span>
+                <span className="fc-moment-text">{t('flashcards.openSourcePdf')}</span>
               </a>
             ) : null}
           </div>
@@ -458,23 +458,23 @@ export function ManagePane({
   );
 
   const draftNew = async () => {
-    if (!draft.front.trim()) { setError('Enter a word or phrase first.'); return; }
+    if (!draft.front.trim()) { setError(t('flashcards.frontPrompt')); return; }
     setAiBusy(true); setError(''); setAiMessage('');
     try {
       const result = await apiClient.draftFlashcards({ new_fields: editableFields(draft) });
       const proposed = result.suggestions[0];
       if (!proposed) throw new Error('No suggestion returned');
       setDraft({ ...draft, ...editableFields(proposed.fields) });
-      setAiMessage(proposed.warning || 'AI suggestion added. Review and edit it before saving.');
+      setAiMessage(proposed.warning || t('flashcards.draftReady'));
     } catch (err) {
       console.error('Card drafting failed:', err);
-      setError(err instanceof Error ? err.message : 'Could not draft this card. Please try again.');
+      setError(err instanceof Error ? err.message : t('flashcards.draftFailed'));
     } finally { setAiBusy(false); }
   };
 
   const draftSelected = async (ids = selectedIds) => {
     if (!ids.length || ids.length > 10) {
-      setError('Select 1–10 cards to improve at a time.'); return;
+      setError(t('flashcards.selectBatch')); return;
     }
     setAiBusy(true); setError(''); setAiMessage(''); setSuggestions([]); setApprovedIds([]);
     try {
@@ -486,28 +486,28 @@ export function ManagePane({
         fields: editableFields(item.fields),
         warning: item.warning,
       })));
-      setAiMessage('Review each suggestion, edit it if needed, then choose which cards to apply.');
+      setAiMessage(t('flashcards.reviewDraftsHint'));
     } catch (err) {
       console.error('Card drafting failed:', err);
-      setError(err instanceof Error ? err.message : 'Could not generate suggestions. No cards were changed.');
+      setError(err instanceof Error ? err.message : t('flashcards.batchDraftFailed'));
     } finally { setAiBusy(false); }
   };
 
   const applySelected = async () => {
     const chosen = suggestions.filter((item) => approvedIds.includes(item.id));
     if (!chosen.length) return;
-    if (chosen.length > 1 && !window.confirm(`Apply reviewed changes to ${chosen.length} cards?`)) return;
+    if (chosen.length > 1 && !window.confirm(t('flashcards.confirmApply', { count: chosen.length }))) return;
     setAiBusy(true); setError('');
     try {
       await apiClient.applyFlashcardDrafts(chosen.map((item) => ({
         note_id: item.id, expected_fields: item.original, fields: item.fields,
       })));
       setSuggestions([]); setSelectedIds([]); setApprovedIds([]);
-      setAiMessage(`${chosen.length} card${chosen.length === 1 ? '' : 's'} updated. Review schedules were preserved.`);
+      setAiMessage(t('flashcards.applied', { count: chosen.length }));
       await load(); onChanged();
     } catch (err) {
       console.error('Could not apply card drafts:', err);
-      setError(err instanceof Error ? err.message : 'Cards were not changed. Reload and try again.');
+      setError(err instanceof Error ? err.message : t('flashcards.applyDraftFailed'));
     } finally { setAiBusy(false); }
   };
 
@@ -551,7 +551,7 @@ export function ManagePane({
   };
 
   const remove = async (note: FlashcardNote) => {
-    if (!window.confirm(`Delete “${note.fields.front}” and its review history?`)) return;
+    if (!window.confirm(t('flashcards.confirmDelete', { title: note.fields.front }))) return;
     setBusy(true);
     try {
       await apiClient.deleteFlashcardNote(note.note_id);
@@ -575,15 +575,15 @@ export function ManagePane({
           onChange={(e) => setSearch(e.target.value)}
           dir="auto"
         />
-        <button className="fc-add" onClick={startNew}>+ Add</button>
+        <button className="fc-add" onClick={startNew}>{t('flashcards.addCard')}</button>
       </div>
 
       {notes.length > 0 ? (
         <div className="fc-ai-toolbar">
-          <span>{selectedIds.length} selected · up to 10 per batch</span>
-          <button className="fc-secondary" onClick={() => setSelectedIds([])} disabled={!selectedIds.length || aiBusy}>Clear</button>
+          <span>{t('flashcards.selectionSummary', { count: selectedIds.length })}</span>
+          <button className="fc-secondary" onClick={() => setSelectedIds([])} disabled={!selectedIds.length || aiBusy}>{t('flashcards.clearSelection')}</button>
           <button className="fc-primary" onClick={() => draftSelected()} disabled={!selectedIds.length || selectedIds.length > 10 || aiBusy}>
-            {aiBusy ? 'Drafting…' : '✨ Improve selected'}
+            {t(aiBusy ? 'flashcards.drafting' : 'flashcards.improveSelected')}
           </button>
         </div>
       ) : null}
@@ -592,38 +592,38 @@ export function ManagePane({
       {aiMessage ? <p className="fc-hint fc-ai-message">{aiMessage}</p> : null}
 
       {suggestions.length ? (
-        <section className="fc-ai-review" aria-label="Review AI suggestions">
+        <section className="fc-ai-review" aria-label={t('flashcards.reviewSuggestions')}>
           <div className="fc-ai-review-head">
-            <h3>Review suggestions</h3>
-            <button className="fc-secondary" onClick={() => { setSuggestions([]); setApprovedIds([]); }} disabled={aiBusy}>Discard all</button>
+            <h3>{t('flashcards.reviewSuggestions')}</h3>
+            <button className="fc-secondary" onClick={() => { setSuggestions([]); setApprovedIds([]); }} disabled={aiBusy}>{t('flashcards.discardAll')}</button>
           </div>
           {suggestions.map((item) => (
             <div className="fc-ai-suggestion" key={item.id}>
               <label className="fc-ai-approve">
                 <input type="checkbox" checked={approvedIds.includes(item.id)} onChange={(event) => setApprovedIds(event.target.checked ? [...approvedIds, item.id] : approvedIds.filter((id) => id !== item.id))} />
-                Apply this card
+                {t('flashcards.applyCard')}
               </label>
               <div className="fc-ai-comparison">
-                <div className="fc-ai-original"><strong>Current</strong><span dir="auto">{item.original.front}</span><small dir="auto">{item.original.back}</small><small dir="auto">{item.original.example}</small><small dir="auto">{item.original.note_fa}</small></div>
-                <div className="fc-ai-proposed"><strong>Suggested · editable</strong>
+                <div className="fc-ai-original"><strong>{t('flashcards.current')}</strong><span dir="auto">{item.original.front}</span><small dir="auto">{item.original.back}</small><small dir="auto">{item.original.example}</small><small dir="auto">{item.original.note_fa}</small></div>
+                <div className="fc-ai-proposed"><strong>{t('flashcards.suggested')}</strong>
                   {(['front', 'back', 'example', 'note_fa'] as const).map((field) => (
-                    <label key={field}>{field === 'note_fa' ? 'Persian meaning' : field}
+                    <label key={field}>{t(`flashcards.fields.${field}`)}
                       <input dir="auto" value={item.fields[field]} onChange={(event) => setSuggestions((current) => current.map((row) => row.id === item.id ? { ...row, fields: { ...row.fields, [field]: event.target.value } } : row))} />
                     </label>
                   ))}
                 </div>
               </div>
-              {item.warning ? <p className="fc-ai-warning">Check this card: {item.warning}</p> : null}
+              {item.warning ? <p className="fc-ai-warning">{t('flashcards.checkCard', { warning: item.warning })}</p> : null}
             </div>
           ))}
-          <button className="fc-primary" onClick={applySelected} disabled={!approvedIds.length || aiBusy}>Apply {approvedIds.length} selected</button>
+          <button className="fc-primary" onClick={applySelected} disabled={!approvedIds.length || aiBusy}>{t('flashcards.applySelected', { count: approvedIds.length })}</button>
         </section>
       ) : null}
 
       {editing ? (
         <div className="fc-editor">
           <label>
-            Front
+            {t('flashcards.fields.front')}
             <input
               value={draft.front}
               onChange={(e) => setDraft({ ...draft, front: e.target.value })}
@@ -632,7 +632,7 @@ export function ManagePane({
             />
           </label>
           <label>
-            Definition
+            {t('flashcards.fields.back')}
             <textarea
               value={draft.back}
               onChange={(e) => setDraft({ ...draft, back: e.target.value })}
@@ -641,7 +641,7 @@ export function ManagePane({
             />
           </label>
           <label>
-            Example <span className="fc-optional">(optional)</span>
+            {t('flashcards.fields.example')} <span className="fc-optional">{t('common.optional')}</span>
             <input
               value={draft.example}
               onChange={(e) => setDraft({ ...draft, example: e.target.value })}
@@ -649,7 +649,7 @@ export function ManagePane({
             />
           </label>
           <label>
-            Your note <span className="fc-optional">(optional)</span>
+            {t('flashcards.note')} <span className="fc-optional">{t('common.optional')}</span>
             <input
               value={draft.note_fa}
               onChange={(e) => setDraft({ ...draft, note_fa: e.target.value })}
@@ -658,7 +658,7 @@ export function ManagePane({
           </label>
           {editing === 'new' ? (
             <label>
-              Deck <span className="fc-optional">(use :: to nest)</span>
+              {t('pdfReader.deck')} <span className="fc-optional">{t('flashcards.deckHint')}</span>
               <input
                 value={draft.deck_path}
                 onChange={(e) => setDraft({ ...draft, deck_path: e.target.value })}
@@ -670,9 +670,9 @@ export function ManagePane({
           )}
           <div className="fc-editor-actions">
             <button className="fc-secondary" onClick={() => setEditing(null)} disabled={busy}>{t('flashcards.cancel')}</button>
-            {editing === 'new' ? <button className="fc-secondary" onClick={draftNew} disabled={busy || aiBusy || !draft.front.trim()}>{aiBusy ? 'Drafting…' : '✨ Draft with AI'}</button> : null}
+            {editing === 'new' ? <button className="fc-secondary" onClick={draftNew} disabled={busy || aiBusy || !draft.front.trim()}>{t(aiBusy ? 'flashcards.drafting' : 'flashcards.draftWithAi')}</button> : null}
             <button className="fc-primary" onClick={save} disabled={busy}>
-              {busy ? 'Saving…' : 'Save'}
+              {t(busy ? 'common.saving' : 'common.save')}
             </button>
           </div>
         </div>
@@ -693,7 +693,7 @@ export function ManagePane({
           <ul className="fc-list">
             {notes.map((note) => (
               <li key={note.note_id} className="fc-item">
-                <input className="fc-select-note" type="checkbox" aria-label={`Select ${note.fields.front}`} checked={selectedIds.includes(note.note_id)} onChange={(event) => setSelectedIds(event.target.checked ? [...selectedIds, note.note_id] : selectedIds.filter((id) => id !== note.note_id))} />
+                <input className="fc-select-note" type="checkbox" aria-label={t('flashcards.selectCard', { title: note.fields.front })} checked={selectedIds.includes(note.note_id)} onChange={(event) => setSelectedIds(event.target.checked ? [...selectedIds, note.note_id] : selectedIds.filter((id) => id !== note.note_id))} />
                 <div className="fc-item-main">
                   <div className="fc-item-front" dir="auto">
                     <RichText text={note.fields.front} />
@@ -709,13 +709,13 @@ export function ManagePane({
                   <div className="fc-item-stats">
                     {note.card ? (
                       <>
-                        <span>{note.card.reps} review{note.card.reps === 1 ? '' : 's'}</span>
+                        <span>{t('flashcards.reviewCount', { count: note.card.reps })}</span>
                         {note.card.lapses > 0 ? (
-                          <span>{note.card.lapses} lapse{note.card.lapses === 1 ? '' : 's'}</span>
+                          <span>{t('flashcards.lapseCount', { count: note.card.lapses })}</span>
                         ) : null}
-                        {note.fields.source_page ? <span>p. {note.fields.source_page}</span> : null}
+                        {note.fields.source_page ? <span>{t('flashcards.page', { page: note.fields.source_page })}</span> : null}
                       </>
-                    ) : <span>never reviewed</span>}
+                    ) : <span>{t('flashcards.neverReviewed')}</span>}
                   </div>
                 </div>
                 <div className="fc-item-actions">

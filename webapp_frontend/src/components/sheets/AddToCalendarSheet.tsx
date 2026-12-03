@@ -51,7 +51,7 @@ export function AddToCalendarSheet({ open, session, promiseText, onClose }: AddT
   };
 
   return (
-    <BottomSheet open={open && !!session} onClose={onClose} title={t('calendar.addToCalendar')} subtitle="Pick where to save this session">
+    <BottomSheet open={open && !!session} onClose={onClose} title={t('calendar.addToCalendar')} subtitle={t('calendar.chooseCalendar')}>
       <div className="cal-choose-row">
         {directAvailable && <button type="button" className="cal-choose-btn" onClick={handleDirectGoogle} disabled={addingDirectly}>
           <Calendar size={20} aria-hidden />

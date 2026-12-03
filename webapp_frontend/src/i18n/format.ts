@@ -41,6 +41,16 @@ export function intlLocale(lng?: string): string {
   return `${c.base}-u-ca-${c.calendar}-nu-${c.numberingSystem}`;
 }
 
+/** Display a media position as m:ss or h:mm:ss in the app's numerals. */
+export function formatMediaTime(seconds: number): string {
+  const whole = Math.max(0, Math.floor(seconds));
+  const minutes = Math.floor(whole / 60);
+  const twoDigits = { minimumIntegerDigits: 2, useGrouping: false };
+  const time = formatNumber(whole % 60, twoDigits);
+  if (minutes < 60) return `${formatNumber(minutes)}:${time}`;
+  return `${formatNumber(Math.floor(minutes / 60))}:${formatNumber(minutes % 60, twoDigits)}:${time}`;
+}
+
 /** Which weekday the week grid should start on, for the active language. */
 export function weekStartsOn(lng?: string): number {
   return conventionsFor(lng).weekStartsOn;

@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { formatDate } from '../../i18n/format';
 import { useEffect, useMemo, useState } from 'react';
 import { apiClient } from '../../api/client';
 import { useTelegramWebApp } from '../../hooks/useTelegramWebApp';
@@ -138,7 +139,7 @@ export function PlanContentSheet({
           >
             <span className="plan-content-option-label">{option.label}</span>
             <span className="plan-content-option-when">
-              {option.when().toLocaleString(undefined, {
+              {formatDate(option.when(), {
                 weekday: 'short',
                 hour: '2-digit',
                 minute: '2-digit',

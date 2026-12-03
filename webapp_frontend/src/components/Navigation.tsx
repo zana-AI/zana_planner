@@ -197,7 +197,7 @@ export function Navigation(_props: NavigationProps) {
     telegramUser?.first_name ||
     telegramUser?.username ||
     userInfo?.user_id?.toString() ||
-    'User';
+    t('nav.user');
   const displayInitial = displayName.charAt(0).toUpperCase();
 
   return (

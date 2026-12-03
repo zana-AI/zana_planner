@@ -66,10 +66,12 @@ export function PlaySheet({ open, promises, onClose, onStartFocus, onCheckIn }: 
         const due = quiz.status === 'due';
         actions.push({
           key: `quiz-${quiz.challenge_id}`,
-          label: quiz.title || "Today's quiz",
+          label: quiz.title || t('play.todayQuiz'),
           detail: due
             ? t('play.newQuestionsToday')
-            : `Done today${quiz.score != null ? ` · ${Math.round(quiz.score)}%` : ''}`,
+            : quiz.score != null
+              ? t('play.quizScore', { score: Math.round(quiz.score) })
+              : t('play.quizDone'),
           icon: <Layers size={18} aria-hidden />,
           waiting: due,
           run: () => go(`/challenges/${quiz.challenge_id}/play`),
@@ -83,8 +85,8 @@ export function PlaySheet({ open, promises, onClose, onStartFocus, onCheckIn }: 
           label: deck.name,
           detail:
             pending > 0
-              ? `${deck.due} due · ${deck.new} new`
-              : `All caught up · ${deck.total} cards`,
+              ? t('play.deckPending', { due: deck.due, fresh: deck.new })
+              : t('play.deckDone', { count: deck.total }),
           icon: <BookOpen size={18} aria-hidden />,
           waiting: pending > 0,
           run: () =>
@@ -111,7 +113,7 @@ export function PlaySheet({ open, promises, onClose, onStartFocus, onCheckIn }: 
         actions.push({
           key: `focus-${id}`,
           label: t('common.startFocus'),
-          detail: '25-minute timer',
+          detail: t('play.focusTimer', { count: 25 }),
           icon: <Timer size={18} aria-hidden />,
           waiting: false,
           run: () => {
@@ -126,7 +128,7 @@ export function PlaySheet({ open, promises, onClose, onStartFocus, onCheckIn }: 
     // `go`, `onCheckIn` and `onStartFocus` all close the sheet first, so they are
     // stable enough for this to depend only on what changes the actions.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [promises],
+    [promises, t],
   );
 
   const cards = useMemo(
@@ -158,7 +160,7 @@ export function PlaySheet({ open, promises, onClose, onStartFocus, onCheckIn }: 
         open={open}
         onClose={close}
         title={formatPromiseText(opened.item.data.text)}
-        subtitle="Pick what to do"
+        subtitle={t('play.chooseAction')}
       >
         <div className="play-actions">
           {opened.actions.map((action) => (
@@ -184,7 +186,7 @@ export function PlaySheet({ open, promises, onClose, onStartFocus, onCheckIn }: 
           className="play-back"
           onClick={() => setOpenPromiseId(null)}
         >
-          ← All promises
+          {t('play.seeAllPromises')}
         </button>
       </BottomSheet>
     );

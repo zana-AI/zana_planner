@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { formatDate } from '../../i18n/format';
+import { formatDate, formatNumber } from '../../i18n/format';
 import { useEffect, useMemo, useState } from 'react';
 import { apiClient } from '../../api/client';
 import type { PlanSession, UpcomingPlanSession } from '../../types';
@@ -20,13 +20,7 @@ interface ScheduleSheetProps {
 const TIME_SLOTS = ['07:00', '09:00', '12:00', '15:00', '18:00', '21:00'];
 const DURATION_PRESETS = [15, 30, 45, 60, 90];
 const DEFAULT_DURATION = 30;
-const REMINDER_OPTIONS = [
-  { value: 0, label: 'At start' },
-  { value: 5, label: '5m before' },
-  { value: 10, label: '10m before' },
-  { value: 30, label: '30m before' },
-  { value: 60, label: '1h before' },
-];
+const REMINDER_OPTIONS = [0, 5, 10, 30, 60];
 
 function todayKey() {
   const now = new Date();
@@ -37,11 +31,11 @@ function todayKey() {
   ].join('-');
 }
 
-function formatDayLabel(dateKey: string) {
+function formatDayLabel(dateKey: string, language: string) {
   const date = new Date(`${dateKey}T12:00:00`);
   return {
-    dow: formatDate(date, { weekday: 'short' }),
-    num: date.getDate(),
+    dow: formatDate(date, { weekday: 'short' }, language),
+    num: formatDate(date, { day: 'numeric' }, language),
   };
 }
 
@@ -59,7 +53,7 @@ function splitLocalDateTime(iso: string): { date: string; time: string } | null 
 }
 
 export function ScheduleSheet({ open, promiseId, promiseText, weekDays, onClose, onSuccess, editSession }: ScheduleSheetProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [title, setTitle] = useState('');
   const [selectedDate, setSelectedDate] = useState(todayKey());
   const [selectedTime, setSelectedTime] = useState('09:00');
@@ -71,7 +65,10 @@ export function ScheduleSheet({ open, promiseId, promiseText, weekDays, onClose,
   const [otherSessions, setOtherSessions] = useState<UpcomingPlanSession[]>([]);
 
   const selectableWeekDays = useMemo(() => weekDays.filter(day => day >= todayKey()), [weekDays]);
-  const labels = useMemo(() => selectableWeekDays.map(formatDayLabel), [selectableWeekDays]);
+  const labels = useMemo(
+    () => selectableWeekDays.map(day => formatDayLabel(day, i18n.language)),
+    [selectableWeekDays, i18n.language],
+  );
 
   const isEdit = !!editSession;
 
@@ -143,15 +140,15 @@ export function ScheduleSheet({ open, promiseId, promiseText, weekDays, onClose,
       }
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save session');
+      setError(err instanceof Error ? err.message : t('schedule.saveFailed'));
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <BottomSheet open={open} onClose={onClose} title={isEdit ? 'Edit session' : 'Schedule session'} subtitle={promiseText}>
-      <p className="ds-caption">Title (optional)</p>
+    <BottomSheet open={open} onClose={onClose} title={t(isEdit ? 'schedule.editSession' : 'schedule.createSession')} subtitle={promiseText}>
+      <p className="ds-caption">{t('planSessions.titleOptional')}</p>
       <input
         type="text"
         className="sched-title-input"
@@ -200,7 +197,7 @@ export function ScheduleSheet({ open, promiseId, promiseText, weekDays, onClose,
             className={`sched-chip${selectedTime === slot ? ' is-active' : ''}`}
             onClick={() => setSelectedTime(slot)}
           >
-            {slot}
+            <bdi>{slot.split(':').map(part => formatNumber(Number(part), { minimumIntegerDigits: 2 })).join(':')}</bdi>
           </button>
         ))}
       </div>
@@ -214,7 +211,7 @@ export function ScheduleSheet({ open, promiseId, promiseText, weekDays, onClose,
             className={`sched-chip${duration === preset ? ' is-active' : ''}`}
             onClick={() => setDuration(preset)}
           >
-            {preset}m
+            {t('schedule.presetMinutes', { count: preset })}
           </button>
         ))}
         <input
@@ -222,7 +219,7 @@ export function ScheduleSheet({ open, promiseId, promiseText, weekDays, onClose,
           className="sched-chip-input"
           min={1}
           step={5}
-          placeholder="custom"
+          placeholder={t('schedule.custom')}
           value={DURATION_PRESETS.includes(duration) ? '' : String(duration)}
           onChange={(event) => {
             const next = Number(event.target.value);
@@ -249,14 +246,16 @@ export function ScheduleSheet({ open, promiseId, promiseText, weekDays, onClose,
           disabled={!reminderEnabled}
           onChange={(event) => setReminderOffset(event.target.value)}
         >
-          {REMINDER_OPTIONS.map(option => (
-            <option key={option.value} value={option.value}>{option.label}</option>
+          {REMINDER_OPTIONS.map(minutes => (
+            <option key={minutes} value={minutes}>
+              {minutes > 0 ? t('schedule.reminderBefore', { count: minutes }) : t('schedule.reminderAtStart')}
+            </option>
           ))}
         </select>
       </div>
       {error ? <p className="ds-caption" style={{ color: 'var(--bad-500)', marginTop: 8 }}>{error}</p> : null}
       <Button variant="primary" fullWidth onClick={handleSubmit} disabled={isSubmitting} style={{ marginTop: 16 }}>
-        {isSubmitting ? 'Saving…' : (isEdit ? 'Save changes' : 'Schedule session')}
+        {t(isSubmitting ? 'common.saving' : isEdit ? 'common.saveChanges' : 'schedule.createSession')}
       </Button>
     </BottomSheet>
   );

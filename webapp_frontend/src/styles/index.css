@@ -20,6 +20,15 @@ html, body {
   overflow-x: hidden;
 }
 
+:root:lang(fa) body {
+  line-height: var(--lh-snug);
+}
+
+:root:lang(fa) :where(button, select, input, textarea) {
+  font-family: inherit;
+  line-height: var(--lh-control);
+}
+
 /* Prevent page scroll when a modal is open (e.g. promise badge / log time) */
 body.modal-open {
   overflow: hidden;
@@ -104,6 +113,7 @@ select:focus {
   color: var(--text);
   font-size: 13px;
   font-weight: 700;
+  line-height: var(--lh-control, normal);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1311,7 +1321,7 @@ select:focus {
   color: rgba(237, 243, 255, 0.75);
   font-size: 10px;
   font-weight: 800;
-  line-height: 1;
+  line-height: var(--lh-control, 1);
   white-space: nowrap;
 }
 
@@ -1365,16 +1375,20 @@ select:focus {
   color: #67e8f9;
   font-size: 10px;
   font-weight: 900;
-  line-height: 1;
+  line-height: var(--lh-control, 1);
   padding: 4px 6px;
   white-space: nowrap;
+}
+
+:root:lang(fa) :is(.content-language-badge, .content-duration-badge, .content-card-subtitles) {
+  padding-block: 2px;
 }
 
 .content-card-title {
   margin: 0;
   color: var(--text);
   font-size: 14px;
-  line-height: 1.32;
+  line-height: var(--lh-snug);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;

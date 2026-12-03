@@ -357,7 +357,7 @@ export function ClubDetailPage() {
                       <button type="button" className="club-detail-action-btn club-detail-action-btn--danger" onClick={handleDeletePromise} disabled={busy}>{t('clubDetail.delete')}</button>
                     </>
                   ) : (
-                    <button type="button" className="club-detail-action-btn" onClick={handleEditPromise} disabled={busy}>+ Add</button>
+                    <button type="button" className="club-detail-action-btn" onClick={handleEditPromise} disabled={busy}>+ {t('common.add')}</button>
                   )}
                 </span>
               )}
@@ -367,7 +367,7 @@ export function ClubDetailPage() {
                 <input className="club-detail-edit-input" value={editText} onChange={(e) => setEditText(e.target.value)} maxLength={160} placeholder={t('clubDetail.whatWillTheGroupDo')} />
                 <input className="club-detail-edit-input" type="number" min={1} max={21} value={editTarget} onChange={(e) => setEditTarget(e.target.value === '' ? '' : Number(e.target.value))} placeholder={t('clubDetail.timesPerWeek')} />
                 <div className="club-detail-edit-buttons">
-                  <button type="button" className="modal-button modal-button-primary" onClick={handleSavePromise} disabled={busy || !editText.trim()}>{busy ? 'Saving…' : 'Save'}</button>
+                  <button type="button" className="modal-button modal-button-primary" onClick={handleSavePromise} disabled={busy || !editText.trim()}>{t(busy ? 'common.saving' : 'common.save')}</button>
                   <button type="button" className="modal-button modal-button-secondary" onClick={() => setEditingPromise(false)} disabled={busy}>{t('clubDetail.cancel')}</button>
                 </div>
               </div>
@@ -380,7 +380,7 @@ export function ClubDetailPage() {
 
           {/* Members */}
           <div className="club-detail-section">
-            <span className="club-detail-label">Members · {club.member_count}</span>
+            <span className="club-detail-label">{t('clubDetail.members', { count: club.member_count })}</span>
             <div className="club-detail-members">
               {club.members.map((member) => (
                 <span className="club-detail-member" key={member.user_id}>
@@ -429,7 +429,7 @@ export function ClubDetailPage() {
                   <input className="club-detail-edit-input" type="time" value={editLeaderboardTime} onChange={(e) => setEditLeaderboardTime(e.target.value)} />
                   <p className="club-detail-hint">Optional — sends a rendered 7-day leaderboard picture at this time (club timezone above). Leave blank to turn it off.</p>
                   <div className="club-detail-edit-buttons">
-                    <button type="button" className="modal-button modal-button-primary" onClick={handleSaveSettings} disabled={busy || !editReminderTime}>{busy ? 'Saving…' : 'Save'}</button>
+                    <button type="button" className="modal-button modal-button-primary" onClick={handleSaveSettings} disabled={busy || !editReminderTime}>{t(busy ? 'common.saving' : 'common.save')}</button>
                     <button type="button" className="modal-button modal-button-secondary" onClick={() => setEditingSettings(false)} disabled={busy}>{t('clubDetail.cancel')}</button>
                   </div>
                 </div>
@@ -543,7 +543,7 @@ export function ClubDetailPage() {
                     rows={2}
                   />
                   <div className="club-detail-edit-buttons">
-                    <button type="button" className="modal-button modal-button-primary" onClick={handleSaveContext} disabled={busy}>{busy ? 'Saving...' : 'Save fields'}</button>
+                    <button type="button" className="modal-button modal-button-primary" onClick={handleSaveContext} disabled={busy}>{t(busy ? 'common.saving' : 'common.save')}</button>
                   </div>
                 </div>
               </details>
@@ -570,7 +570,7 @@ export function ClubDetailPage() {
               <button type="button" className="modal-button modal-button-secondary" onClick={handleInvite}>{t('clubDetail.invite')}</button>
             )}
             <Button variant="danger" onClick={handleRemoveClub} disabled={busy}>
-              {busy ? 'Updating…' : isAdmin ? 'Delete club' : 'Leave club'}
+              {t(busy ? 'common.loading' : isAdmin ? 'clubDetail.removeClub' : 'clubDetail.leaveClub')}
             </Button>
           </div>
 

@@ -51,7 +51,7 @@ export function EditPromiseSheet({
     setRecurring(data.recurring !== false);
   }, [data, isCountBased, open]);
 
-  const targetLabel = isCountBased ? 'Times per week' : 'Hours per week';
+  const targetLabel = t(isCountBased ? 'editPromise.timesPerWeek' : 'editPromise.hoursPerWeek');
   const normalizedTitle = title.trim();
   const canSave = useMemo(() => normalizedTitle.length > 0 && target > 0, [normalizedTitle, target]);
 
@@ -91,11 +91,11 @@ export function EditPromiseSheet({
         }
       }
 
-      onSaved({ updates, message: 'Promise updated' });
+      onSaved({ updates, message: t('editPromise.updated') });
       onClose();
     } catch (err) {
       console.error('Failed to update promise:', err);
-      alert(err instanceof Error ? err.message : 'Failed to update promise');
+      alert(err instanceof Error ? err.message : t('editPromise.updateFailed'));
     } finally {
       setSaving(false);
     }
@@ -110,11 +110,11 @@ export function EditPromiseSheet({
       if (!mockMode) {
         await apiClient.deletePromise(promiseId);
       }
-      onSaved({ deleted: true, message: 'Promise deleted' });
+      onSaved({ deleted: true, message: t('editPromise.deleted') });
       onClose();
     } catch (err) {
       console.error('Failed to delete promise:', err);
-      alert(err instanceof Error ? err.message : 'Failed to delete promise');
+      alert(err instanceof Error ? err.message : t('editPromise.deleteFailed'));
     } finally {
       setDeleting(false);
     }
@@ -161,7 +161,7 @@ export function EditPromiseSheet({
           <label className="edit-sheet-toggle">
             <span>
               <strong>{t('editPromise.publicVisibility')}</strong>
-              <span>{visibility === 'public' ? 'Visible to others' : 'Only visible to you'}</span>
+              <span>{t(visibility === 'public' ? 'editPromise.publicHint' : 'editPromise.privateHint')}</span>
             </span>
             <input
               type="checkbox"
@@ -172,7 +172,7 @@ export function EditPromiseSheet({
           <label className="edit-sheet-toggle">
             <span>
               <strong>{t('editPromise.repeatWeekly')}</strong>
-              <span>{recurring ? 'Tracked every week' : 'One-time task'}</span>
+              <span>{t(recurring ? 'editPromise.weeklyHint' : 'editPromise.oneTimeHint')}</span>
             </span>
             <input
               type="checkbox"
@@ -185,12 +185,12 @@ export function EditPromiseSheet({
         <div className="edit-sheet-actions">
           <div className="edit-sheet-actions-main">
             <Button variant="primary" onClick={handleSave} disabled={!canSave || saving || deleting}>
-              {saving ? 'Saving...' : 'Save'}
+              {t(saving ? 'common.saving' : 'common.save')}
             </Button>
             <Button variant="secondary" onClick={onClose} disabled={saving || deleting}>{t('editPromise.cancel')}</Button>
           </div>
           <Button variant="danger" onClick={handleDelete} disabled={saving || deleting}>
-            {deleting ? 'Deleting...' : 'Delete promise'}
+            {t(deleting ? 'common.deleting' : 'promiseDelete.deletePromise')}
           </Button>
         </div>
       </div>

@@ -107,7 +107,7 @@
     "noMatch": "No decks match your search.",
     "caughtUp": "All caught up. Choose All decks to browse your cards.",
     "empty": "Your decks will appear here when you add cards."
-},
+  },
   "common": {
     "loading": "Loading...",
     "back": "Back",
@@ -126,7 +126,12 @@
     "edit": "Edit",
     "done": "Done",
     "noneYet": "None yet",
-    "reload": "Reload"
+    "reload": "Reload",
+    "add": "Add",
+    "saveChanges": "Save changes",
+    "optional": "(optional)",
+    "deleting": "Deleting…",
+    "notSet": "Not set"
   },
   "nav": {
     "primary": "Primary navigation",
@@ -135,7 +140,8 @@
     "library": "Library",
     "explore": "Explore",
     "goToToday": "Go to Today",
-    "openProfileMenu": "Open profile menu"
+    "openProfileMenu": "Open profile menu",
+    "user": "User"
   },
   "menu": {
     "library": "Library",
@@ -163,7 +169,6 @@
       "subtitle": "Join a challenge and play"
     },
     "flashcards": {
-
       "title": "Quiz",
       "subtitle": "Review what you are about to forget"
     },
@@ -220,7 +225,8 @@
     "voiceModeEnabled": "Voice mode enabled.",
     "voiceModeDisabled": "Voice mode disabled.",
     "loadFailed": "Failed to load settings.",
-    "enterYourDisplayName": "Enter your display name"
+    "enterYourDisplayName": "Enter your display name",
+    "voiceModeFailed": "Failed to update voice mode."
   },
   "language": {
     "en": "English",
@@ -318,7 +324,14 @@
     "thingsWaiting_other": "{{count, num}} things waiting",
     "nothingIsWaitingRightNowAddAPromiseOrComeBac": "Nothing is waiting right now. Add a promise, or come back tomorrow.",
     "seeAllPromises": "See all promises",
-    "play": "Start"
+    "play": "Start",
+    "chooseAction": "Pick what to do",
+    "todayQuiz": "Today’s quiz",
+    "quizDone": "Done today",
+    "quizScore": "Done today · {{score, num}}%",
+    "deckPending": "{{due, num}} due · {{fresh, num}} new",
+    "deckDone": "All caught up · {{count, num}} cards",
+    "focusTimer": "{{count, num}}-minute timer"
   },
   "checkin": {
     "checkedIn": "Checked in",
@@ -440,7 +453,46 @@
     "reviewTab": "Review",
     "showAnswer": "Show answer",
     "editingTheContentWonTResetThisCardSSchedule": "Editing the content won’t reset this card’s schedule.",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "openSourcePdf": "Open source PDF",
+    "addCard": "+ Add",
+    "frontPrompt": "Enter a word or phrase first.",
+    "draftReady": "AI suggestion added. Review and edit it before saving.",
+    "draftFailed": "Could not draft this card. Please try again.",
+    "reviewDraftsHint": "Review each suggestion, edit it if needed, then choose which cards to apply.",
+    "batchDraftFailed": "Could not generate suggestions. No cards were changed.",
+    "applyDraftFailed": "Cards were not changed. Reload and try again.",
+    "selectionSummary": "{{count, num}} selected · up to 10 per batch",
+    "clearSelection": "Clear",
+    "drafting": "Drafting…",
+    "improveSelected": "✨ Improve selected",
+    "reviewSuggestions": "Review suggestions",
+    "discardAll": "Discard all",
+    "applyCard": "Apply this card",
+    "current": "Current",
+    "suggested": "Suggested · editable",
+    "fields": {
+      "front": "Front",
+      "back": "Definition",
+      "example": "Example",
+      "note_fa": "Persian meaning"
+    },
+    "note": "Your note",
+    "deckHint": "(use :: to nest)",
+    "draftWithAi": "✨ Draft with AI",
+    "checkCard": "Check this card: {{warning}}",
+    "applySelected": "Apply {{count, num}} selected",
+    "selectCard": "Select {{title}}",
+    "reviewCount_one": "{{count, num}} review",
+    "reviewCount_other": "{{count, num}} reviews",
+    "lapseCount_one": "{{count, num}} lapse",
+    "lapseCount_other": "{{count, num}} lapses",
+    "neverReviewed": "never reviewed",
+    "applied_one": "Applied {{count, num}} card.",
+    "applied_other": "Applied {{count, num}} cards.",
+    "selectBatch": "Select 1–10 cards to improve at a time.",
+    "confirmApply": "Apply reviewed changes to {{count, num}} cards?",
+    "confirmDelete": "Delete “{{title}}” and its review history?"
   },
   "templates": {
     "loading": "Loading promise library...",
@@ -554,7 +606,11 @@
     "resume": "Resume",
     "markComplete": "Mark complete",
     "pages": "{{count}} pages",
-    "readDuration": "{{duration}} read",
+    "durationMinutes": "{{count, num}}m",
+    "durationHours": "{{count, num}}h",
+    "durationHoursMinutes": "{{hours, num}}h {{minutes, num}}m",
+    "assigned": "Linked to task",
+    "readDuration": "~{{duration}} read",
     "progressRead": "{{percent}}% read",
     "progressWatched": "{{percent}}% watched",
     "watchCoverageTimeline": "Watched sections",
@@ -648,7 +704,13 @@
     "archivedNotice": "Archived. You can restore it from Filters → Archived.",
     "restoredNotice": "Restored to Library. Your progress is unchanged.",
     "removeFromLibrary": "Remove from library",
-    "removeConfirmMessage": "Remove this from your library? Any cards or highlights you made from it are kept."
+    "removeConfirmMessage": "Remove this from your library? Any cards or highlights you made from it are kept.",
+    "resumeReading": "Continue reading · page {{page, num}}",
+    "assignToTask": "Assign to task",
+    "loadTasksFailed": "Could not load your tasks. Please try again.",
+    "assignFailed": "Could not assign this content. Please try again.",
+    "loadingTasks": "Loading your tasks…",
+    "noActiveTasks": "No active tasks yet."
   },
   "createPromise": {
     "newPromise": "New Promise",
@@ -736,7 +798,13 @@
     "checkIn": "Check in",
     "logTimeSpent": "Log time spent",
     "addPlannedSession": "Add planned session",
-    "earnedFromQuizzesAndReviewsThisWeek": "Earned from quizzes and reviews this week"
+    "earnedFromQuizzesAndReviewsThisWeek": "Earned from quizzes and reviews this week",
+    "progress": {
+      "strong": "Strong progress",
+      "on-track": "On track",
+      "attention": "Needs attention",
+      "risk": "At risk"
+    }
   },
   "promiseDelete": {
     "deletePromise": "Delete Promise",
@@ -827,7 +895,8 @@
     "opensAPreFilledEvent": "Opens a pre-filled event",
     "appleOtherCalendar": "Apple / other calendar",
     "downloadsAnIcsFile": "Downloads an .ics file",
-    "addToCalendar": "Add to calendar"
+    "addToCalendar": "Add to calendar",
+    "chooseCalendar": "Pick where to save this session"
   },
   "editPromise": {
     "promiseTitle": "Promise title",
@@ -836,7 +905,17 @@
     "repeatWeekly": "Repeat weekly",
     "cancel": "Cancel",
     "editPromise": "Edit promise",
-    "whatAreYouCommittingTo": "What are you committing to?"
+    "whatAreYouCommittingTo": "What are you committing to?",
+    "timesPerWeek": "Times per week",
+    "hoursPerWeek": "Hours per week",
+    "updated": "Promise updated",
+    "deleted": "Promise deleted",
+    "updateFailed": "Failed to update promise",
+    "deleteFailed": "Failed to delete promise",
+    "publicHint": "Visible to others",
+    "privateHint": "Only visible to you",
+    "weeklyHint": "Tracked every week",
+    "oneTimeHint": "One-time task"
   },
   "schedule": {
     "date": "Date",
@@ -848,7 +927,15 @@
     "durationMustBeGreaterThan0Minutes": "Duration must be greater than 0 minutes",
     "sessionUpdated": "Session updated",
     "sessionScheduled": "Session scheduled",
-    "overlapWarning": "This overlaps another Xaana session: {{title}}. You can still save it."
+    "overlapWarning": "This overlaps another Xaana session: {{title}}. You can still save it.",
+    "createSession": "Schedule session",
+    "editSession": "Edit session",
+    "custom": "custom",
+    "reminderAtStart": "At start",
+    "reminderBefore": "{{count, num}} min before",
+    "saveFailed": "Failed to save session",
+    "presetMinutes": "{{count, num}}m",
+    "noReminder": "No reminder"
   },
   "clubDetail": {
     "loadingClub": "Loading club...",
@@ -883,7 +970,10 @@
     "invite": "Invite",
     "whatWillTheGroupDo": "What will the group do?",
     "timesPerWeek": "Times per week",
-    "clubIdIsRequired": "Club ID is required"
+    "clubIdIsRequired": "Club ID is required",
+    "removeClub": "Delete club",
+    "leaveClub": "Leave club",
+    "members": "Members · {{count, num}}"
   },
   "clubProfile": {
     "goToXaana": "Go to Xaana",
@@ -937,6 +1027,12 @@
       "audio": "Audio",
       "articles": "Articles",
       "decks": "Decks"
+    },
+    "order": {
+      "added": "Recently added",
+      "recent": "Recently read",
+      "progress": "Most progress",
+      "title": "Title A-Z"
     }
   },
   "podcast": {
@@ -1021,7 +1117,8 @@
     "loadingTemplate": "Loading template...",
     "templateNotFound": "Template not found",
     "publicVisibility": "Public visibility",
-    "failedToLoadTemplate": "Failed to load template"
+    "failedToLoadTemplate": "Failed to load template",
+    "subscribe": "Add to My Promises"
   },
   "timezonePage": {
     "loading": "Loading...",
@@ -1030,7 +1127,20 @@
     "timezoneUpdatedSuccessfullyRedirecting": "Timezone updated successfully. Redirecting...",
     "cancel": "Cancel",
     "pleaseSelectOrEnterATimezone": "Please select or enter a timezone",
-    "failedToUpdateTimezonePleaseTryAgain": "Failed to update timezone. Please try again."
+    "failedToUpdateTimezonePleaseTryAgain": "Failed to update timezone. Please try again.",
+    "current": "Current timezone",
+    "save": "Save Timezone",
+    "placeholder": "e.g. Europe/London",
+    "custom": "Or enter a timezone",
+    "regions": {
+      "americas": "Americas",
+      "europe": "Europe",
+      "asia": "Asia",
+      "pacific": "Pacific",
+      "africa": "Africa"
+    },
+    "detected": "Detected timezone",
+    "customHint": "Use an IANA time zone name, such as Europe/Paris or Asia/Tehran."
   },
   "userDetail": {
     "loadingUserProfile": "Loading user profile...",

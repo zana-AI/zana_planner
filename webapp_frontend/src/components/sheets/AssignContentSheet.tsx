@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Check } from 'lucide-react';
 import { apiClient } from '../../api/client';
 import { useTelegramWebApp } from '../../hooks/useTelegramWebApp';
@@ -14,6 +15,7 @@ interface AssignContentSheetProps {
 }
 
 export function AssignContentSheet({ open, contentId, contentTitle, onClose, onAssigned }: AssignContentSheetProps) {
+  const { t } = useTranslation();
   const { hapticFeedback } = useTelegramWebApp();
   const [promises, setPromises] = useState<Array<[string, PromiseData]>>([]);
   const [loading, setLoading] = useState(false);
@@ -30,13 +32,13 @@ export function AssignContentSheet({ open, contentId, contentTitle, onClose, onA
         if (active) setPromises(Object.entries(report.promises));
       })
       .catch(() => {
-        if (active) setError('Could not load your tasks. Please try again.');
+        if (active) setError(t('content.loadTasksFailed'));
       })
       .finally(() => {
         if (active) setLoading(false);
       });
     return () => { active = false; };
-  }, [open]);
+  }, [open, t]);
 
   const assign = async (promiseId: string) => {
     if (!contentId) return;
@@ -49,16 +51,16 @@ export function AssignContentSheet({ open, contentId, contentTitle, onClose, onA
       onClose();
     } catch {
       hapticFeedback('error');
-      setError('Could not assign this content. Please try again.');
+      setError(t('content.assignFailed'));
     } finally {
       setSavingId(null);
     }
   };
 
   return (
-    <BottomSheet open={open} onClose={onClose} title="Assign to task" subtitle={contentTitle}>
+    <BottomSheet open={open} onClose={onClose} title={t('content.assignToTask')} subtitle={contentTitle}>
       <div className="plan-content-options">
-        {loading ? <p className="plan-content-note">Loading your tasks…</p> : null}
+        {loading ? <p className="plan-content-note">{t('content.loadingTasks')}</p> : null}
         {!loading && promises.map(([promiseId, promise]) => (
           <button
             key={promiseId}
@@ -68,10 +70,10 @@ export function AssignContentSheet({ open, contentId, contentTitle, onClose, onA
             onClick={() => void assign(promiseId)}
           >
             <span className="plan-content-option-label" dir="auto">{promise.text}</span>
-            {savingId === promiseId ? <Check size={18} aria-label="Saving" /> : <span>#{promiseId}</span>}
+            {savingId === promiseId ? <Check size={18} aria-label={t('common.saving')} /> : <span>#{promiseId}</span>}
           </button>
         ))}
-        {!loading && promises.length === 0 ? <p className="plan-content-note">No active tasks yet.</p> : null}
+        {!loading && promises.length === 0 ? <p className="plan-content-note">{t('content.noActiveTasks')}</p> : null}
       </div>
       {error ? <p className="plan-content-error">{error}</p> : null}
     </BottomSheet>

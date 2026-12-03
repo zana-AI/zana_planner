@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Archive, ArchiveRestore, CalendarClock, Filter, Plus, Search, Share2 } from 'lucide-react';
 import { apiClient, ApiError } from '../api/client';
+import { formatNumber } from '../i18n/format';
 import { ContentCard } from '../components/ContentCard';
 import { BottomSheet } from '../components/ui/BottomSheet';
 import { PlanContentSheet } from '../components/sheets/PlanContentSheet';
@@ -39,12 +40,7 @@ const TYPE_FILTERS: { key: TypeFilter; label: string }[] = [
 
 // "Recently added" leads because it is the default: the library is somewhere you
 // put things, and the thing you just put in should be the thing you see.
-const SORT_OPTIONS: { key: SortKey; label: string }[] = [
-  { key: 'added', label: 'Recently added' },
-  { key: 'recent', label: 'Recently read' },
-  { key: 'progress', label: 'Most progress' },
-  { key: 'title', label: 'Title A-Z' },
-];
+const SORT_OPTIONS: SortKey[] = ['added', 'recent', 'progress', 'title'];
 
 function extractYouTubeVideoId(rawUrl: string | null | undefined): string | null {
   const urlText = (rawUrl || '').trim();
@@ -506,15 +502,15 @@ export function MyContentsPage() {
                 <select value={language} onChange={(event) => setLanguage(event.target.value)}>
                   <option value="all">{t('myContents.allLanguages')}</option>
                   {Object.entries(facets.language || {}).sort(([a], [b]) => a.localeCompare(b)).map(([code, count]) => (
-                    <option key={code} value={code}>{code === 'unknown' ? t('myContents.unknownLanguage') : t(`learning.languages.${code}`, { defaultValue: code.toUpperCase() })} ({count})</option>
+                    <option key={code} value={code}>{code === 'unknown' ? t('myContents.unknownLanguage') : t(`learning.languages.${code}`, { defaultValue: code.toUpperCase() })} ({formatNumber(count)})</option>
                   ))}
                 </select>
               </label>
               <label className="content-library-sort">
                 <span>{t('myContents.sort')}</span>
                 <select value={sort} onChange={(event) => setSort(event.target.value as SortKey)}>
-                  {SORT_OPTIONS.map((option) => (
-                    <option key={option.key} value={option.key}>{option.label}</option>
+                  {SORT_OPTIONS.map((key) => (
+                    <option key={key} value={key}>{t(`myContents.order.${key}`)}</option>
                   ))}
                 </select>
               </label>
@@ -554,7 +550,7 @@ export function MyContentsPage() {
               disabled={loadingMore}
               onClick={() => loadContents(nextCursor)}
             >
-              {loadingMore ? 'Loading...' : 'Load more'}
+              {t(loadingMore ? 'common.loading' : 'content.loadMore')}
             </button>
           )}
         </>
@@ -694,8 +690,8 @@ export function MyContentsPage() {
         contentId={assigning?.content_id || assigning?.id || null}
         contentTitle={assigning?.title || t('content.untitled')}
         onClose={closeAssignment}
-        onAssigned={(promiseId) => {
-          setPlannedToast(`Assigned to #${promiseId}`);
+        onAssigned={() => {
+          setPlannedToast(t('content.assigned'));
           window.setTimeout(() => setPlannedToast(''), 4000);
           closeAssignment();
         }}

@@ -195,7 +195,7 @@ export function AddToDeckSheet({
             type="text"
             value={deckPath}
             onChange={(event) => setDeckPath(event.target.value)}
-            placeholder="French"
+            placeholder={t('learning.languages.fr')}
           />
         </label>
         {error && <div className="pdf-reader-inline-error">{error}</div>}

@@ -64,7 +64,8 @@
   margin: 0;
   font-size: 17px;
   font-weight: 700;
-  letter-spacing: -0.01em;
+  letter-spacing: var(--tracking-flat);
+  line-height: var(--lh-control, normal);
   color: var(--fg);
   white-space: nowrap;
   overflow: hidden;
@@ -73,6 +74,7 @@
 .app-header-v2 .titles p {
   margin: 1px 0 0;
   font-size: 11px;
+  line-height: var(--lh-control, normal);
   color: var(--fg-muted);
   white-space: nowrap;
   overflow: hidden;

@@ -7,22 +7,22 @@ import { Button } from '../components/ui/Button';
 
 // Common timezones grouped by region
 const TIMEZONES = [
-  { group: 'Americas', zones: [
+  { group: 'americas', zones: [
     'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles',
     'America/Toronto', 'America/Mexico_City', 'America/Sao_Paulo', 'America/Buenos_Aires'
   ]},
-  { group: 'Europe', zones: [
+  { group: 'europe', zones: [
     'Europe/London', 'Europe/Paris', 'Europe/Berlin', 'Europe/Rome', 'Europe/Madrid',
     'Europe/Amsterdam', 'Europe/Stockholm', 'Europe/Moscow', 'Europe/Istanbul'
   ]},
-  { group: 'Asia', zones: [
+  { group: 'asia', zones: [
     'Asia/Dubai', 'Asia/Karachi', 'Asia/Kolkata', 'Asia/Bangkok', 'Asia/Singapore',
     'Asia/Hong_Kong', 'Asia/Tokyo', 'Asia/Seoul', 'Asia/Shanghai'
   ]},
-  { group: 'Pacific', zones: [
+  { group: 'pacific', zones: [
     'Australia/Sydney', 'Australia/Melbourne', 'Pacific/Auckland', 'Pacific/Honolulu'
   ]},
-  { group: 'Africa', zones: [
+  { group: 'africa', zones: [
     'Africa/Cairo', 'Africa/Johannesburg', 'Africa/Lagos', 'Africa/Nairobi'
   ]}
 ];
@@ -115,7 +115,7 @@ export function TimezoneSelectorPage() {
     } catch (err) {
       console.error('Failed to update timezone:', err);
       if (err instanceof ApiError) {
-        setError(err.message || 'Failed to update timezone');
+        setError(err.message || t('timezonePage.failedToUpdateTimezonePleaseTryAgain'));
       } else {
         setError(t('timezonePage.failedToUpdateTimezonePleaseTryAgain'));
       }
@@ -141,13 +141,13 @@ export function TimezoneSelectorPage() {
       <div className="timezone-selector">
         {currentTimezone && currentTimezone !== 'DEFAULT' && (
           <div className="timezone-info">
-            <p>Current timezone: <strong>{currentTimezone}</strong></p>
+            <p>{t('timezonePage.current')} <strong dir="ltr">{currentTimezone}</strong></p>
           </div>
         )}
 
         {detectedTimezone && (
           <div className="timezone-suggestion">
-            <p>Detected timezone: <strong>{detectedTimezone}</strong></p>
+            <p>{t('timezonePage.detected')} <strong dir="ltr">{detectedTimezone}</strong></p>
             <Button
               variant="secondary"
               size="sm"
@@ -164,11 +164,12 @@ export function TimezoneSelectorPage() {
           <h3>{t('timezonePage.selectFromCommonTimezones')}</h3>
           {TIMEZONES.map(({ group, zones }) => (
             <div key={group} className="timezone-group">
-              <h4>{group}</h4>
+              <h4>{t(`timezonePage.regions.${group}`)}</h4>
               <div className="timezone-buttons">
                 {zones.map((tz) => (
                   <button
                     key={tz}
+                    dir="ltr"
                     className={`timezone-button ${selectedTimezone === tz ? 'active' : ''}`}
                     onClick={() => {
                       setSelectedTimezone(tz);
@@ -185,11 +186,13 @@ export function TimezoneSelectorPage() {
         </div>
 
         <div className="timezone-custom">
-          <h3>Or enter a custom timezone (IANA format):</h3>
+          <h3>{t('timezonePage.custom')}</h3>
           <input
             type="text"
             className="input"
-            placeholder="e.g., America/New_York, Europe/London"
+            aria-label={t('settings.timezone')}
+            placeholder={t('timezonePage.placeholder')}
+            dir="ltr"
             value={customTimezone}
             onChange={(e) => {
               setCustomTimezone(e.target.value);
@@ -200,7 +203,7 @@ export function TimezoneSelectorPage() {
             disabled={saving}
           />
           <p className="help-text">
-            Enter a valid IANA timezone name. Examples: America/New_York, Europe/Paris, Asia/Tokyo
+            {t('timezonePage.customHint')}
           </p>
         </div>
 
@@ -225,7 +228,7 @@ export function TimezoneSelectorPage() {
             onClick={handleSave}
             disabled={saving || (!selectedTimezone && !customTimezone.trim())}
           >
-            {saving ? 'Saving...' : 'Save Timezone'}
+            {t(saving ? 'common.saving' : 'timezonePage.save')}
           </Button>
         </div>
       </div>

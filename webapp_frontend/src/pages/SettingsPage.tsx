@@ -115,7 +115,7 @@ export function SettingsPage() {
       showSuccess(enabled ? t('settings.voiceModeEnabled') : t('settings.voiceModeDisabled'));
     } catch (err) {
       console.error('Failed to update voice mode:', err);
-      setError(err instanceof ApiError ? err.message : 'Failed to update voice mode.');
+      setError(err instanceof ApiError ? err.message : t('settings.voiceModeFailed'));
       hapticFeedback('error');
     } finally {
       setVoiceModeSaving(false);

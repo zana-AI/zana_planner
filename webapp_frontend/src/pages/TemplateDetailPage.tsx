@@ -51,7 +51,7 @@ export function TemplateDetailPage() {
       navigate('/dashboard');
     } catch (err: any) {
       console.error('Failed to subscribe:', err);
-      setError(err.message || 'Failed to add promise');
+      setError(err.message || t('explore.addFailed'));
       hapticFeedback('error');
     } finally {
       setSubscribing(false);
@@ -127,7 +127,7 @@ export function TemplateDetailPage() {
 
           <div style={{ marginTop: 16 }}>
             <Button variant="primary" fullWidth size="lg" onClick={handleSubscribe} disabled={subscribing}>
-              {subscribing ? 'Adding…' : 'Add to My Promises'}
+              {t(subscribing ? 'explore.adding' : 'templateDetail.subscribe')}
             </Button>
           </div>
         </section>

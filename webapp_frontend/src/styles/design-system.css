@@ -203,7 +203,7 @@
 
 .ds-eyebrow {
   font-size: var(--fs-11);
-  line-height: 1;
+  line-height: var(--lh-control, 1);
   color: var(--fg-subtle);
   font-weight: var(--fw-bold);
   text-transform: uppercase;
@@ -241,8 +241,9 @@
   /* Persian is cursive and renders optically smaller than Latin at the same
      size, and its ascenders/descenders need more room than --lh-body gives. */
   --lh-tight: 1.3;
-  --lh-snug: 1.5;
+  --lh-snug: 1.55;
   --lh-body: 1.72;
+  --lh-control: 1.55;
   --lh-loose: 1.85;
 
   /* Negative tracking breaks the joins between Persian letterforms. */

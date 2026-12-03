@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Bookmark, Volume2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { formatMediaTime } from '../i18n/format';
 import { apiClient } from '../api/client';
 import type { TranscriptCue } from '../types';
 
@@ -22,11 +23,6 @@ interface WordSelection {
   word: string;
   context: string;
   seconds: number;
-}
-
-function formatTime(seconds: number) {
-  const whole = Math.floor(seconds);
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
 }
 
 function wordKey(word: string) {
@@ -187,9 +183,9 @@ export function PodcastTranscript({
         {rows.map((tokens, row) => (
           <div className="podcast-cue" key={row} aria-current={row === activeCue ? 'true' : undefined}>
             <button type="button" className="podcast-cue-time" disabled={!canSeek}
-              aria-label={t('podcast.playFrom', { time: formatTime(cues[row].start) })}
+              aria-label={t('podcast.playFrom', { time: formatMediaTime(cues[row].start) })}
               onClick={() => { clearWord(); setFollowing(true); onSeek(row); }}>
-              <time dir="ltr">{formatTime(cues[row].start)}</time>
+              <time dir="ltr">{formatMediaTime(cues[row].start)}</time>
             </button>
             <span dir="auto">
               {tokens.map(({ text, isWord }, token) => isWord && /^\p{L}/u.test(text) && text.length <= 120 ? (

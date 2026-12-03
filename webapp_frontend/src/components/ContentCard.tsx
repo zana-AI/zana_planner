@@ -1,7 +1,9 @@
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Archive, FileText, Headphones, MoreHorizontal, Play, UsersRound } from 'lucide-react';
 import { apiClient } from '../api/client';
+import { formatMediaTime } from '../i18n/format';
 import { HeatmapBar } from './HeatmapBar';
 import { YouTubeThumbnailMark } from './YouTubeThumbnailMark';
 import { ContentMetadataBadges } from './ContentMetadataBadges';
@@ -23,16 +25,16 @@ const REVEAL_WIDTH = 72;
 // finger from accidentally starting a drag.
 const SWIPE_START_THRESHOLD = 8;
 
-function formatDuration(seconds: number | null | undefined): string {
-  if (seconds == null || seconds <= 0) return '';
-  const m = Math.floor(seconds / 60);
-  const s = Math.floor(seconds % 60);
-  if (m >= 60) {
-    const h = Math.floor(m / 60);
-    const mm = m % 60;
-    return mm ? `${h}h ${mm}m` : `${h}h`;
+function formatDuration(seconds: number, t: TFunction): string {
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) {
+    return seconds % 60 >= 1 ? formatMediaTime(seconds) : t('content.durationMinutes', { count: minutes });
   }
-  return s ? `${m}:${s.toString().padStart(2, '0')}` : `${m}m`;
+  const hours = Math.floor(minutes / 60);
+  const remaining = minutes % 60;
+  return remaining
+    ? t('content.durationHoursMinutes', { hours, minutes: remaining })
+    : t('content.durationHours', { count: hours });
 }
 
 function getDisplayType(item: UserContentWithDetails): 'pdf' | 'video' | 'audio' | 'text' | 'other' {
@@ -56,28 +58,36 @@ export function ContentCard({ item, onClick, onActions, onArchive, updating = fa
   const displayType = getDisplayType(item);
   const isYouTubeVideo = displayType === 'video' && (item.provider || '').toLowerCase() === 'youtube';
   const durationSeconds = item.duration_seconds ?? item.estimated_read_seconds;
-  const durationLabel = durationSeconds != null
-    ? displayType === 'text' || displayType === 'pdf'
-      ? t('content.readDuration', { duration: `~${formatDuration(durationSeconds)}` })
-      : formatDuration(durationSeconds)
-    : '';
+  const duration = durationSeconds != null && durationSeconds > 0 ? formatDuration(durationSeconds, t) : '';
+  const durationLabel = duration && (displayType === 'text' || displayType === 'pdf')
+    ? t('content.readDuration', { duration })
+    : duration;
   const progressRatio = Math.max(0, Math.min(1, Number(item.progress_ratio || 0)));
   const markerRatio = item.position_unit === 'ratio' && typeof item.last_position === 'number'
     ? item.last_position
     : null;
   const buckets = item.buckets ?? [];
   const bucketCount = item.bucket_count ?? 120;
-  const source = item.author_channel || (isYouTubeVideo ? 'YouTube' : t(`content.types.${displayType}`));
   const isPodcast = provider === 'podcast';
-  const podcastResume = isPodcast ? formatDuration(item.last_position) : '';
+  const fallbackSource = isPodcast ? t('podcast.title') : t(`content.types.${displayType}`);
+  const source = item.author_channel || (isYouTubeVideo ? 'YouTube' : fallbackSource);
+  const podcastResume = isPodcast && item.last_position != null && item.last_position > 0
+    ? formatMediaTime(item.last_position)
+    : '';
   const thumbnailUrl = item.thumbnail_url || generatedThumbnailUrl;
   const pageCount = Number(item.metadata_json?.['page_count'] || 0);
   const level = typeof item.metadata_json?.['level'] === 'string' ? item.metadata_json['level'] : null;
   const hasCoverage = !isPodcast && ((markerRatio ?? 0) > 0 || buckets.some((value) => value > 0));
   const hasProgress = !isPodcast && (progressRatio > 0 || hasCoverage);
-  const progressLabel = hasProgress
-    ? t(displayType === 'video' ? 'content.progressWatched' : 'content.progressRead', { percent: Math.round(progressRatio * 100) })
-    : '';
+  const readingPage = displayType === 'pdf' && item.status !== 'completed' && markerRatio != null && markerRatio > 0 && pageCount > 0
+    ? Math.min(pageCount, Math.floor(markerRatio * pageCount) + 1)
+    : null;
+  let progressLabel = '';
+  if (readingPage != null) {
+    progressLabel = t('content.resumeReading', { page: readingPage });
+  } else if (hasProgress) {
+    progressLabel = t(displayType === 'video' ? 'content.progressWatched' : 'content.progressRead', { percent: Math.round(progressRatio * 100) });
+  }
 
   useEffect(() => {
     if (item.thumbnail_url || !item.thumbnail_asset_id || displayType !== 'pdf') {

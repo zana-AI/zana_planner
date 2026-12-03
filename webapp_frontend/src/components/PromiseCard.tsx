@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { formatDate as formatIntlDate, weekdayNarrowLabels, weekdayLongLabels, toLatinDigits } from '../i18n/format';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -31,13 +32,7 @@ type PlanSessionFormState = {
   reminder_offset_min: string;
 };
 
-const REMINDER_OFFSET_OPTIONS = [
-  { value: 0, label: 'At start' },
-  { value: 5, label: '5m before' },
-  { value: 10, label: '10m before' },
-  { value: 30, label: '30m before' },
-  { value: 60, label: '1h before' },
-];
+const REMINDER_OFFSET_OPTIONS = [0, 5, 10, 30, 60];
 
 function formatDateTimeLocal(date: Date): string {
   const year = date.getFullYear();
@@ -77,23 +72,15 @@ function shiftDateTimeLocal(value: string, minutes: number): string {
   return formatDateTimeLocal(base);
 }
 
-function reminderLabel(session: PlanSession): string {
-  if (!session.reminder_enabled) return 'No reminder';
-  const offset = session.reminder_offset_min ?? 10;
-  const match = REMINDER_OFFSET_OPTIONS.find(option => option.value === offset);
-  return match ? match.label : `${offset}m before`;
+function reminderLabel(t: TFunction, minutes: number | null): string {
+  if (minutes === null) return t('schedule.noReminder');
+  if (minutes === 0) return t('schedule.reminderAtStart');
+  return t('schedule.reminderBefore', { count: minutes });
 }
 
 /**
  * Get status label based on progress percentage
  */
-function getStatusLabel(progress: number): string {
-  if (progress >= 90) return 'Strong progress';
-  if (progress >= 60) return 'On track';
-  if (progress >= 30) return 'Needs attention';
-  return 'At risk';
-}
-
 function getStatusTone(progress: number): PromiseProgressTone {
   if (progress >= 90) return 'strong';
   if (progress >= 60) return 'on-track';
@@ -380,8 +367,8 @@ export function PromiseCard({ id, data, weekDays, onRefresh }: PromiseCardProps)
     progress = calculateProgress(achieved_value, target_value);
   }
   
-  const statusLabel = getStatusLabel(progress);
   const statusTone = getStatusTone(progress);
+  const statusLabel = t(`promiseCard.progress.${statusTone}`);
 
   const closeSwipeActions = () => {
     setSwipeStart(null);
@@ -491,7 +478,7 @@ export function PromiseCard({ id, data, weekDays, onRefresh }: PromiseCardProps)
       }
     } catch (err) {
       console.error('Failed to update promise:', err);
-      alert(err instanceof Error ? err.message : 'Failed to update promise');
+      alert(err instanceof Error ? err.message : t('editPromise.updateFailed'));
     } finally {
       setIsUpdatingPromise(false);
     }
@@ -533,7 +520,7 @@ export function PromiseCard({ id, data, weekDays, onRefresh }: PromiseCardProps)
       }
     } catch (err) {
       console.error('Failed to delete promise:', err);
-      alert(err instanceof Error ? err.message : 'Failed to delete promise');
+      alert(err instanceof Error ? err.message : t('editPromise.deleteFailed'));
     } finally {
       setIsDeletingPromise(false);
     }
@@ -620,7 +607,7 @@ export function PromiseCard({ id, data, weekDays, onRefresh }: PromiseCardProps)
   };
   
   const formatDate = (dateStr: string): string => {
-    if (!dateStr) return 'Not set';
+    if (!dateStr) return t('common.notSet');
     try {
       const date = new Date(dateStr + 'T00:00:00');
       return formatIntlDate(date, { year: 'numeric', month: 'short', day: 'numeric' });
@@ -806,7 +793,7 @@ export function PromiseCard({ id, data, weekDays, onRefresh }: PromiseCardProps)
               {!isClubPromise && (
               <span
                 className={`card-visibility-toggle card-visibility-tag${currentVisibility === 'public' ? ' card-visibility-toggle--public' : ''}`}
-                title={currentVisibility === 'private' ? 'Private promise' : 'Public promise'}
+                title={t(currentVisibility === 'private' ? 'createPromise.private' : 'createPromise.public')}
               >
                 <span className="card-visibility-icon" aria-hidden="true">
                   {currentVisibility === 'public' ? (
@@ -870,7 +857,7 @@ export function PromiseCard({ id, data, weekDays, onRefresh }: PromiseCardProps)
                 {/* Target field — Times per Week for count-based, Hours per Week for time-loggable */}
                 <div className="card-form-group">
                   <label className="card-form-label">
-                    {isCountBased ? 'Times per Week' : 'Hours per Week'}
+                    {t(isCountBased ? 'editPromise.timesPerWeek' : 'editPromise.hoursPerWeek')}
                   </label>
                   {isCountBased ? (
                     <input
@@ -920,8 +907,8 @@ export function PromiseCard({ id, data, weekDays, onRefresh }: PromiseCardProps)
                       <span className="card-setting-title">{t('promiseCard.publicVisibility')}</span>
                       <span className="card-setting-subtitle">
                         {currentVisibility === 'public'
-                          ? 'Visible to other people'
-                          : 'Only visible to you'}
+                          ? t('editPromise.publicHint')
+                          : t('editPromise.privateHint')}
                       </span>
                     </div>
                     <button
@@ -946,8 +933,8 @@ export function PromiseCard({ id, data, weekDays, onRefresh }: PromiseCardProps)
                     <span className="card-setting-title">{t('promiseCard.repeatWeekly')}</span>
                     <span className="card-setting-subtitle">
                       {currentRecurring
-                        ? 'Shows every week with weekday tracking'
-                        : 'Stays as a one-time task'}
+                        ? t('editPromise.weeklyHint')
+                        : t('editPromise.oneTimeHint')}
                     </span>
                   </div>
                   <button
@@ -1036,7 +1023,7 @@ export function PromiseCard({ id, data, weekDays, onRefresh }: PromiseCardProps)
                     onClick={handleSavePromise}
                     disabled={isUpdatingPromise || isDeletingPromise}
                   >
-                    {isUpdatingPromise ? 'Saving...' : 'Save Changes'}
+                    {t(isUpdatingPromise ? 'common.saving' : 'common.saveChanges')}
                   </button>
                   <button
                     className="card-form-button-secondary"
@@ -1049,7 +1036,7 @@ export function PromiseCard({ id, data, weekDays, onRefresh }: PromiseCardProps)
                   onClick={handleDeleteClick}
                   disabled={isUpdatingPromise || isDeletingPromise}
                 >
-                  {isDeletingPromise ? 'Deleting...' : 'Delete Promise'}
+                  {t(isDeletingPromise ? 'common.deleting' : 'promiseDelete.deletePromise')}
                 </button>
               </div>
             ) : (
@@ -1228,14 +1215,14 @@ export function PromiseCard({ id, data, weekDays, onRefresh }: PromiseCardProps)
                         disabled={!editForm.reminder_enabled}
                         onChange={e => setEditForm(f => ({ ...f, reminder_offset_min: e.target.value }))}
                       >
-                        {REMINDER_OFFSET_OPTIONS.map(option => (
-                          <option key={option.value} value={option.value}>{option.label}</option>
+                        {REMINDER_OFFSET_OPTIONS.map(minutes => (
+                          <option key={minutes} value={minutes}>{reminderLabel(t, minutes)}</option>
                         ))}
                       </select>
                     </div>
                     <div className="planned-session-add-actions">
                       <button type="submit" className="planned-session-action planned-session-action--done" disabled={editFormSaving}>
-                        {editFormSaving ? '…' : 'Save'}
+                        {t(editFormSaving ? 'common.saving' : 'common.save')}
                       </button>
                       <button type="button" className="planned-session-action planned-session-action--delete" onClick={() => { setEditingSessionId(null); setActiveDurationPicker(null); }}>{t('promiseCard.cancel')}</button>
                     </div>
@@ -1252,7 +1239,7 @@ export function PromiseCard({ id, data, weekDays, onRefresh }: PromiseCardProps)
                       {session.planned_duration_min && (
                         <span className="planned-session-dur">{session.planned_duration_min}m</span>
                       )}
-                      <span className="planned-session-reminder">{reminderLabel(session)}</span>
+                      <span className="planned-session-reminder">{reminderLabel(t, session.reminder_enabled ? session.reminder_offset_min ?? 10 : null)}</span>
                     </button>
                     {isOpen && (
                       <div className="planned-session-actions">
@@ -1346,14 +1333,14 @@ export function PromiseCard({ id, data, weekDays, onRefresh }: PromiseCardProps)
                   disabled={!addForm.reminder_enabled}
                   onChange={e => setAddForm(f => ({ ...f, reminder_offset_min: e.target.value }))}
                 >
-                  {REMINDER_OFFSET_OPTIONS.map(option => (
-                    <option key={option.value} value={option.value}>{option.label}</option>
+                  {REMINDER_OFFSET_OPTIONS.map(minutes => (
+                    <option key={minutes} value={minutes}>{reminderLabel(t, minutes)}</option>
                   ))}
                 </select>
               </div>
               <div className="planned-session-add-actions">
                 <button type="submit" className="planned-session-action planned-session-action--done" disabled={addFormSaving}>
-                  {addFormSaving ? '…' : 'Save'}
+                  {t(addFormSaving ? 'common.saving' : 'common.save')}
                 </button>
                 <button type="button" className="planned-session-action planned-session-action--delete" onClick={cancelAddSessionForm}>{t('promiseCard.cancel')}</button>
               </div>
