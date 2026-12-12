@@ -1,3 +1,17 @@
+export interface MentorAccess {
+  plans: { learner_id: string; title: string; name: string | null }[];
+  shared_with: { mentor_id: string; title: string; name: string | null }[];
+}
+
+export interface MentorPlan {
+  title: string;
+  name: string | null;
+  timezone: string;
+  books: { id: string; title: string; hours: number; session_count: number; last_studied: string | null }[];
+  sessions: { id: number; title: string | null; planned_start: string | null; planned_duration_min: number | null;
+    status: 'planned' | 'done' | 'skipped'; notes: string | null }[];
+}
+
 import type { 
   WeeklyReportData, 
   UserInfo, 
@@ -1557,6 +1571,18 @@ class ApiClient {
 
   async getPlanSessions(promiseId: string): Promise<import('../types').PlanSession[]> {
     return this.request(`/promises/${promiseId}/plan-sessions`);
+  }
+
+  getMentorAccess(signal?: AbortSignal): Promise<MentorAccess> {
+    return this.request('/mentor/access', { signal });
+  }
+
+  getMentorPlan(learnerId: string, signal?: AbortSignal): Promise<MentorPlan> {
+    return this.request(`/mentor/plans/${encodeURIComponent(learnerId)}`, { signal });
+  }
+
+  revokeMentorAccess(mentorId: string): Promise<void> {
+    return this.request(`/mentor/access/${encodeURIComponent(mentorId)}`, { method: 'DELETE' });
   }
 
   async getUpcomingPlanSessions(): Promise<import('../types').UpcomingPlanSession[]> {

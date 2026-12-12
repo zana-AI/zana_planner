@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
-import { ArrowLeft, Layers, LogOut, Settings, Shield } from 'lucide-react';
+import { ArrowLeft, GraduationCap, Layers, LogOut, Settings, Shield } from 'lucide-react';
 import { apiClient } from '../api/client';
 import { shouldUseLocalMockData } from '../api/mockData';
 import { getDevInitData, useTelegramWebApp } from '../hooks/useTelegramWebApp';
@@ -22,6 +22,9 @@ interface ShellPageMeta {
 function getShellPageMeta(pathname: string): ShellPageMeta {
   if (pathname === '/dashboard') {
     return { key: 'dashboard' };
+  }
+  if (pathname === '/mentor' || pathname.startsWith('/mentor/')) {
+    return { key: 'mentor', showBack: true, fallbackRoute: pathname === '/mentor' ? '/dashboard' : '/mentor' };
   }
   if (pathname === '/community') {
     return { key: 'clubs', showBack: true, fallbackRoute: '/explore?type=clubs' };
@@ -229,6 +232,10 @@ export function Navigation(_props: NavigationProps) {
               <button type="button" onClick={() => { navigate('/settings'); setShowProfileMenu(false); }}>
                 <Settings size={16} />
                 {t('menu.settings')}
+              </button>
+              <button type="button" onClick={() => { navigate('/mentor'); setShowProfileMenu(false); }}>
+                <GraduationCap size={16} />
+                {t('mentor.role')}
               </button>
               {isAdmin ? (
                 <button type="button" onClick={() => { navigate('/admin'); setShowProfileMenu(false); }}>

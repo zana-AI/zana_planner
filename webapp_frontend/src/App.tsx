@@ -5,6 +5,7 @@ import { useTelegramWebApp, getDevInitData } from './hooks/useTelegramWebApp';
 import { useTimezoneDetection } from './hooks/useTimezoneDetection';
 import { useServerLanguageSync } from './i18n/useServerLanguageSync';
 import { DashboardPage } from './pages/DashboardPage';
+import { MentorPage } from './pages/MentorPage';
 import { ExplorePage } from './pages/ExplorePage';
 import { SubjectPage } from './pages/SubjectPage';
 import { TemplateDetailPage } from './pages/TemplateDetailPage';
@@ -310,6 +311,8 @@ function MainApp() {
           } 
         />
         
+        <Route path="/mentor/:learnerId?" element={isAuthenticated ? <MentorPage /> : <Navigate to="/" replace />} />
+
         {/* Focus Page - authenticated only */}
         <Route 
           path="/focus" 

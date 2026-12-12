@@ -17,6 +17,7 @@ from utils.logger import get_logger
 
 # Import all routers
 from .routers import health, auth, users, promises, templates, distractions, admin, community, focus_timer, youtube_watch, content, plan_sessions, challenges, oauth_consent, flashcards, public_clubs, explore, caption_relay, google_calendar
+from .routers import mentor_plans
 
 logger = get_logger(__name__)
 
@@ -100,6 +101,7 @@ def create_webapp_api(
     app.include_router(youtube_watch.router)
     app.include_router(content.router)
     app.include_router(plan_sessions.router)
+    app.include_router(mentor_plans.router)
     app.include_router(google_calendar.router)
     app.include_router(challenges.router)
     app.include_router(oauth_consent.router)

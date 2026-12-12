@@ -149,7 +149,27 @@
     "adminPanel": "Admin Panel",
     "logout": "Logout"
   },
+  "mentor": {
+    "role": "Mentor",
+    "plans": "Plans shared with me",
+    "sharedWith": "People who can see my plan",
+    "empty": "No study plans have been shared with you.",
+    "readOnly": "Mentor · View only",
+    "unavailable": "This study plan is unavailable.",
+    "sessions": "Study plan",
+    "noSessions": "No study sessions have been shared.",
+    "books": "Progress by book",
+    "book": "Book",
+    "time": "Hours",
+    "lastStudy": "Last studied",
+    "total": "{{hours}} hours · {{count}} study sessions",
+    "minutes": "{{value}} min",
+    "status": { "planned": "Planned", "done": "Done", "skipped": "Skipped" },
+    "revoke": "Remove access",
+    "confirmRevoke": "Remove this mentor’s access to your study plan?"
+  },
   "shell": {
+    "mentor": { "title": "Mentor" },
     "review": { "title": "Review" },
     "clubs": { "title": "Clubs" },
     "dashboard": {
