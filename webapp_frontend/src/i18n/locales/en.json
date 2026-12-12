@@ -282,6 +282,7 @@
     "authFailed": "Authentication failed. Please log in again.",
     "loadFailed": "Failed to load your dashboard. Please try again.",
     "hoursOfHours": "{{spent}}h / {{promised}}h",
+    "loggedHours": "{{spent}} h logged",
     "tasksThisWeek": "{{count, num}} this week",
     "community": "Community",
     "activeUsersOnXaana": "Active users on Xaana",

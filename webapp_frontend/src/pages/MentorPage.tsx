@@ -84,12 +84,15 @@ export function MentorPage() {
 }
 
 function MentorPlanView({ plan }: { plan: MentorPlan }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const hours = plan.books.reduce((total, book) => total + book.hours, 0);
   const count = plan.books.reduce((total, book) => total + book.session_count, 0);
   const time = (value: string) => formatDate(value, {
     timeZone: plan.timezone, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
   });
+  const gregorian = (value: string) => formatDate(value, {
+    timeZone: plan.timezone, day: 'numeric', month: 'short',
+  }, 'en');
   const date = (value: string) => formatDate(`${value}T12:00:00Z`, { day: 'numeric', month: 'short', timeZone: 'UTC' });
   const number = (value: number) => formatNumber(value, { maximumFractionDigits: 2 });
   return (
@@ -112,6 +115,8 @@ function MentorPlanView({ plan }: { plan: MentorPlan }) {
                     session.planned_duration_min && t('mentor.minutes', { value: number(session.planned_duration_min) }),
                     t(`mentor.status.${session.status}`),
                   ].filter(Boolean).join(' · ')}
+                  {session.planned_start && i18n.resolvedLanguage === 'fa' &&
+                    <> · <bdi>{gregorian(session.planned_start)}</bdi></>}
                 </span>
                 {session.notes && <span className="mentor-notes" dir="auto">{session.notes}</span>}
               </div>

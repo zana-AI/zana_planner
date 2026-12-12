@@ -311,7 +311,7 @@ function MainApp() {
           } 
         />
         
-        <Route path="/mentor/:learnerId?" element={isAuthenticated ? <MentorPage /> : <Navigate to="/" replace />} />
+        <Route path="/mentor/:learnerId?" element={isAuthenticated ? <MentorPage /> : <MediaLoginRedirect />} />
 
         {/* Focus Page - authenticated only */}
         <Route 

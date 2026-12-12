@@ -282,6 +282,7 @@
     "authFailed": "ورود شما معتبر نیست. لطفاً دوباره وارد شوید.",
     "loadFailed": "صفحه امروز بارگذاری نشد. دوباره امتحان کنید.",
     "hoursOfHours": "{{spent}} از {{promised}} ساعت",
+    "loggedHours": "{{spent}} ساعت ثبت‌شده",
     "tasksThisWeek": "{{count, num}} این هفته",
     "community": "همراهان",
     "activeUsersOnXaana": "کاربران فعال Xaana",

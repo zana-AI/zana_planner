@@ -72,6 +72,7 @@ export function PromiseCardV2({ id, data, weekDays, onOpenDetail, plannedToday =
 
   const isCountBased = metric_type === 'count';
   const isBudget = template_kind === 'budget';
+  const tracksTimeOnly = !isCountBased && !isBudget && !(target_value || hours_promised);
   const target = target_value || hours_promised || 1;
   const achieved = achieved_value ?? hours_spent ?? 0;
   const progress = target > 0 ? Math.min(Math.round((achieved / target) * 100), 100) : 0;
@@ -140,7 +141,7 @@ export function PromiseCardV2({ id, data, weekDays, onOpenDetail, plannedToday =
 
   return (
     <article
-      className={['pcard', statusClass].filter(Boolean).join(' ')}
+      className={['pcard', !tracksTimeOnly && statusClass].filter(Boolean).join(' ')}
       onClick={onOpenDetail}
       role="button"
       tabIndex={0}
@@ -156,9 +157,9 @@ export function PromiseCardV2({ id, data, weekDays, onOpenDetail, plannedToday =
           <span dir="auto">{formatPromiseText(text)}</span>
           <span className="pid" dir="ltr">#{id}</span>
         </DTitle>
-        <Badge variant={statusClass || 'neutral'} showDot>
+        {!tracksTimeOnly && <Badge variant={statusClass || 'neutral'} showDot>
           {statusLabel}
-        </Badge>
+        </Badge>}
       </DTop>
       {isCountBased && recurring ? (
         <DDots aria-hidden="true">
@@ -166,7 +167,7 @@ export function PromiseCardV2({ id, data, weekDays, onOpenDetail, plannedToday =
             <DDot key={weekDays[index]} className={`d${done ? ' done' : ''}`} />
           ))}
         </DDots>
-      ) : !isBudget ? (
+      ) : !isBudget && !tracksTimeOnly ? (
         <DProgress aria-hidden="true">
           <DFill style={{ width: `${progress}%` }} />
         </DProgress>
@@ -175,7 +176,9 @@ export function PromiseCardV2({ id, data, weekDays, onOpenDetail, plannedToday =
         <span className="sub" dir="ltr">
           {isCountBased
             ? t('promise.checkIns', { done: Math.round(achieved), total: Math.round(target) })
-            : t('dashboard.hoursOfHours', { spent: formatNumber(achieved, { minimumFractionDigits: 1, maximumFractionDigits: 1 }), promised: formatNumber(target, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}
+            : tracksTimeOnly
+              ? t('dashboard.loggedHours', { spent: formatNumber(achieved, { maximumFractionDigits: 2 }) })
+              : t('dashboard.hoursOfHours', { spent: formatNumber(achieved, { minimumFractionDigits: 1, maximumFractionDigits: 1 }), promised: formatNumber(target, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}
         </span>
         {credits_minutes && credits_minutes > 0 ? (
           <span className="pcard-credits" dir="ltr" title={t('promiseCard.earnedFromQuizzesAndReviewsThisWeek')}>
@@ -186,9 +189,9 @@ export function PromiseCardV2({ id, data, weekDays, onOpenDetail, plannedToday =
           <span className="sessions-chip" dir="ltr" aria-label={`${planned_sessions_count} planned session${planned_sessions_count > 1 ? 's' : ''}`}>
             &#x1F4C5; {sessionsLabel}
           </span>
-        ) : (
+        ) : !tracksTimeOnly ? (
           <span className="meta" dir="auto">{formatNumber(progress)}%</span>
-        )}
+        ) : null}
       </DRow>
       {hasSessionRows ? (
         <div className="pcard-today">

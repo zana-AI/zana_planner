@@ -1,4 +1,4 @@
-import { formatDate, weekdayNarrowLabels } from '../../i18n/format';
+import { formatDate, formatNumber, weekdayNarrowLabels } from '../../i18n/format';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -94,6 +94,7 @@ export function PromiseDetailSheet({
   } = data;
 
   const isCountBased = metric_type === 'count';
+  const tracksTimeOnly = !isCountBased && data.template_kind !== 'budget' && !(target_value || hours_promised);
   const isClubPromise = visibility === 'clubs';
   const target = target_value || hours_promised || 1;
   const achieved = achieved_value ?? hours_spent ?? 0;
@@ -241,28 +242,30 @@ export function PromiseDetailSheet({
           <span className="sub">
             {isCountBased
               ? `${Math.round(achieved)}/${Math.round(target)} check-ins`
-              : `${achieved.toFixed(1)}h / ${target.toFixed(1)}h`}
+              : tracksTimeOnly
+                ? t('dashboard.loggedHours', { spent: formatNumber(achieved, { maximumFractionDigits: 2 }) })
+                : `${achieved.toFixed(1)}h / ${target.toFixed(1)}h`}
           </span>
         </div>
-        <div className="row" style={{ marginTop: 2 }}>
+        {!tracksTimeOnly && <div className="row" style={{ marginTop: 2 }}>
           <span className="value">{progress}%</span>
           {statusClass !== null && statusLabel && (
             <Badge variant={statusClass || 'neutral'} showDot>
               {statusLabel}
             </Badge>
           )}
-        </div>
+        </div>}
         {isCountBased && recurring ? (
           <div className="checkin-dots" style={{ marginTop: 10 }}>
             {dayValues.map((value, index) => (
               <div key={weekDays[index]} className={`d${value > 0 ? ' done' : ''}`} />
             ))}
           </div>
-        ) : (
+        ) : !tracksTimeOnly ? (
           <div className="track" style={{ marginTop: 10 }}>
             <div className="fill" style={{ width: `${progress}%` }} />
           </div>
-        )}
+        ) : null}
       </section>
 
       {recurring ? (
