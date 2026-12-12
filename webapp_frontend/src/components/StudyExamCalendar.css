@@ -1,0 +1,45 @@
+.study-exams { display: grid; gap: .75rem; }
+.study-exam-countdown, .study-exam-list {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.study-exam-countdown {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .75rem 1rem;
+  padding: .9rem 1rem;
+}
+.study-exam-countdown-meta { display: grid; gap: .25rem; }
+.study-exam-countdown-meta h3 { margin: 0; display: flex; align-items: center; gap: .4rem; font-size: 1rem; }
+.study-exam-countdown-meta h3 svg { color: var(--accent); }
+.study-exam-countdown-timer { font-variant-numeric: tabular-nums; }
+.study-exam-countdown-timer strong { font-size: 1.075rem; }
+.study-exam-date, .study-exam-countdown-timer > span { font-size: .75rem; color: var(--muted); }
+.study-exam-date { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .15rem .45rem; }
+.study-exam-list summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .65rem;
+  padding: .8rem 1rem;
+  cursor: pointer;
+  list-style: none;
+}
+.study-exam-list summary::-webkit-details-marker { display: none; }
+.study-exam-list[open] .study-exam-chevron { transform: rotate(180deg); }
+.study-exam-next { display: flex; flex-wrap: wrap; gap: .15rem .5rem; font-size: .8rem; color: var(--muted); }
+.study-exam-list table { width: 100%; border-collapse: collapse; font-size: .8rem; }
+.study-exam-list th, .study-exam-list td {
+  border-top: 1px solid var(--border);
+  padding: .5rem .65rem;
+  text-align: start;
+}
+.study-exam-list thead th { color: var(--muted); }
+.study-exam-list tbody th { font-weight: 500; }
+@media (max-width: 430px) {
+  .study-exam-list th, .study-exam-list td { padding-inline: .5rem; }
+  .study-exam-list td .study-exam-date { flex-direction: column; align-items: flex-start; }
+}

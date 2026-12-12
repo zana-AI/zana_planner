@@ -20,6 +20,10 @@ export function safeLoginReturnTo(input: string | null, origin: string): string 
     const url = new URL(input, origin);
     if (url.origin !== origin || url.hash) return null;
     if (/^\/plan-sessions\/\d+\/complete$/.test(url.pathname)) return url.pathname;
+    if (/^\/mentor(?:\/\d+)?$/.test(url.pathname)) {
+      const language = url.searchParams.get('lang');
+      return language === 'fa' || language === 'en' ? `${url.pathname}?lang=${language}` : url.pathname;
+    }
     if (!['/youtube-watch', '/pdf-reader', '/podcast'].includes(url.pathname)) return null;
     if (url.pathname === '/youtube-watch' && !/^[A-Za-z0-9_-]{11}$/.test(url.searchParams.get('video_id') || '')) return null;
     if (url.pathname !== '/youtube-watch' && !url.searchParams.get('content_id')) return null;

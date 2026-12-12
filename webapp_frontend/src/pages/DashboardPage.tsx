@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { formatDateRange, formatNumber } from '../i18n/format';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTelegramWebApp, getDevInitData } from '../hooks/useTelegramWebApp';
-import { apiClient, ApiError } from '../api/client';
+import { apiClient, ApiError, type StudyExamEvent } from '../api/client';
+import { StudyExamCalendar } from '../components/StudyExamCalendar';
 import { WeeklyReport } from '../components/WeeklyReport';
 import { LearningStart } from '../components/LearningStart';
 import type { RoutineDraft } from '../utils/learningActions';
@@ -81,6 +82,7 @@ export function DashboardPage() {
   // Sessions filed under no promise — planning a video no longer requires one
   // (migration 037), and these would otherwise be dropped on the floor here.
   const [unfiledSessions, setUnfiledSessions] = useState<UpcomingPlanSession[]>([]);
+  const [examEvents, setExamEvents] = useState<StudyExamEvent[]>([]);
   const { message: toastMessage, showToast } = useToast();
   const abortRef = useRef<AbortController | null>(null);
   const allowLocalMockData = shouldUseLocalMockData();
@@ -198,6 +200,18 @@ export function DashboardPage() {
       controller.abort();
     };
   }, [allowLocalMockData, isReady, initData, navigate, fetchReport, currentRefTime]);
+
+  useEffect(() => {
+    if (!isReady || isLocalMockSession) return;
+    if (!initData && !getDevInitData() && !localStorage.getItem('telegram_auth_token')) return;
+    const controller = new AbortController();
+    apiClient.getStudyExamEvents(controller.signal).then(events => {
+      if (!controller.signal.aborted) setExamEvents(events);
+    }).catch(err => {
+      if (!controller.signal.aborted) console.error('Failed to load study exams:', err);
+    });
+    return () => controller.abort();
+  }, [isReady, isLocalMockSession, initData]);
 
   useEffect(() => {
     setShowOlderPromises(false);
@@ -504,6 +518,7 @@ export function DashboardPage() {
   return (
     <div className="dashboard app">
       <main className="app-shell-main-v2 dashboard-main">
+        {examEvents.length > 0 && <StudyExamCalendar events={examEvents} />}
         <div className="week-strip">
           <button
             type="button"

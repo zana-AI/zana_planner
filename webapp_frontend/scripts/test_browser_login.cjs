@@ -33,3 +33,11 @@ test('rejects foreign origins, query secrets, arbitrary paths and bad codes', ()
     assert.equal(parse(input, origin), null);
   }
 });
+
+test('returns a signed-in Mentor to the shared plan with only its language', () => {
+  assert.equal(safeReturn('/mentor/7026993417?lang=fa&ut=secret', origin), '/mentor/7026993417?lang=fa');
+  assert.equal(safeReturn('/mentor?lang=en&token=secret', origin), '/mentor?lang=en');
+  assert.equal(safeReturn('/mentor/7026993417?lang=tampered', origin), '/mentor/7026993417');
+  assert.equal(safeReturn('/mentor/7026993417#session_token=secret', origin), null);
+  assert.equal(safeReturn('/mentor/anything-else', origin), null);
+});

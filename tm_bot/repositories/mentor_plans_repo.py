@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import text
 
 from db.postgres_db import get_db_session
+from repositories.study_exam_events_repo import list_study_exam_events
 
 
 class MentorPlansRepository:
@@ -54,7 +55,7 @@ class MentorPlansRepository:
         params = {"learner_id": learner_id, "mentor_id": mentor_id}
         with get_db_session() as session:
             grant = session.execute(text("""
-                SELECT g.title, g.timezone,
+                SELECT g.title, g.timezone, g.exam_event_keys,
                        NULLIF(trim(concat_ws(' ', u.first_name, u.last_name)), '') AS name
                 FROM mentor_plan_access g JOIN users u ON u.user_id = g.learner_id
                 WHERE g.learner_id = :learner_id AND g.mentor_id = :mentor_id
@@ -83,7 +84,30 @@ class MentorPlansRepository:
                 WHERE g.learner_id = :learner_id AND g.mentor_id = :mentor_id
                 ORDER BY s.planned_start NULLS LAST, s.id
             """), params).mappings().all()
-            return {**grant, "books": [dict(row) for row in books], "sessions": [dict(row) for row in sessions]}
+            exam_keys = grant["exam_event_keys"]
+            return {
+                "title": grant["title"],
+                "timezone": grant["timezone"],
+                "name": grant["name"],
+                "books": [dict(row) for row in books],
+                "sessions": [dict(row) for row in sessions],
+                "exam_events": list_study_exam_events(session, learner_id, exam_keys) if exam_keys else [],
+            }
+
+    def share_exam_events(self, learner_id: str, mentor_id: str, event_keys: list[str]) -> None:
+        params = dict(learner_id=learner_id, mentor_id=mentor_id, event_keys=list(dict.fromkeys(event_keys)))
+        with get_db_session() as session:
+            grant = session.execute(text("""
+                UPDATE mentor_plan_access
+                SET exam_event_keys = :event_keys
+                WHERE learner_id = :learner_id AND mentor_id = :mentor_id
+                  AND (SELECT count(*) FROM study_exam_events
+                       WHERE user_id = :learner_id AND event_key = ANY(:event_keys))
+                      = cardinality(CAST(:event_keys AS text[]))
+                RETURNING mentor_id
+            """), params).scalar_one_or_none()
+            if grant is None:
+                raise ValueError("An existing Mentor grant and learner-owned exam events are required")
 
     def revoke(self, learner_id: str, mentor_id: str) -> bool:
         with get_db_session() as session:

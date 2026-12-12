@@ -3,10 +3,20 @@ export interface MentorAccess {
   shared_with: { mentor_id: string; title: string; name: string | null }[];
 }
 
+export interface StudyExamEvent {
+  event_key: string;
+  title: string;
+  exam_date: string;
+  status: 'scheduled' | 'attended' | 'absent' | 'tentative';
+  countdown_at: string | null;
+  time_zone: string | null;
+}
+
 export interface MentorPlan {
   title: string;
   name: string | null;
   timezone: string;
+  exam_events: StudyExamEvent[];
   books: { id: string; title: string; hours: number; session_count: number; last_studied: string | null }[];
   sessions: { id: number; title: string | null; planned_start: string | null; planned_duration_min: number | null;
     status: 'planned' | 'done' | 'skipped'; notes: string | null }[];
@@ -1575,6 +1585,10 @@ class ApiClient {
 
   getMentorAccess(signal?: AbortSignal): Promise<MentorAccess> {
     return this.request('/mentor/access', { signal });
+  }
+
+  getStudyExamEvents(signal?: AbortSignal): Promise<StudyExamEvent[]> {
+    return this.request('/study-exams', { signal });
   }
 
   getMentorPlan(learnerId: string, signal?: AbortSignal): Promise<MentorPlan> {

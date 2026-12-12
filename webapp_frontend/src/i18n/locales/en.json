@@ -149,6 +149,18 @@
     "adminPanel": "Admin Panel",
     "logout": "Logout"
   },
+  "studyExams": {
+    "heading": "Exams",
+    "date": "Date",
+    "state": "Status",
+    "remaining": "{{days}} days · {{hours}} hours",
+    "status": {
+      "scheduled": "Scheduled",
+      "attended": "Attended",
+      "absent": "Absent",
+      "tentative": "Tentative"
+    }
+  },
   "mentor": {
     "role": "Mentor",
     "plans": "Plans shared with me",

@@ -149,6 +149,18 @@
     "adminPanel": "پنل مدیریت",
     "logout": "خروج"
   },
+  "studyExams": {
+    "heading": "آزمون‌ها",
+    "date": "تاریخ",
+    "state": "وضعیت",
+    "remaining": "{{days}} روز و {{hours}} ساعت",
+    "status": {
+      "scheduled": "برنامه‌ریزی‌شده",
+      "attended": "حضور",
+      "absent": "غیبت",
+      "tentative": "تاریخ پیشنهادی"
+    }
+  },
   "mentor": {
     "role": "راهنما",
     "plans": "برنامه‌های مشترک با من",

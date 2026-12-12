@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { apiClient, type MentorAccess, type MentorPlan } from '../api/client';
 import { formatDate, formatNumber } from '../i18n/format';
+import { StudyExamCalendar } from '../components/StudyExamCalendar';
 import './mentor.css';
 
 export function MentorPage() {
@@ -102,6 +103,7 @@ function MentorPlanView({ plan }: { plan: MentorPlan }) {
         <div className="row"><h2 dir="auto">{plan.title}</h2><span className="label">{t('mentor.readOnly')}</span></div>
         <div className="row"><span>{plan.name}</span><strong>{t('mentor.total', { hours: number(hours), count: number(count) })}</strong></div>
       </header>
+      {plan.exam_events?.length > 0 && <StudyExamCalendar events={plan.exam_events} />}
       <section>
         <div className="section-head"><h2>{t('mentor.sessions')}</h2><span className="meta">{plan.timezone}</span></div>
         {plan.sessions.length ? <ul className="plan-sessions-list">
