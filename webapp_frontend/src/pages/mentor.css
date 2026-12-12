@@ -1,9 +1,12 @@
-.mentor-page { display: grid; gap: 20px; }
+.app-shell-main-v2.mentor-page { display: grid; gap: 16px; max-width: 632px; }
+.mentor-page > a { color: var(--accent); font-size: 13px; justify-self: start; }
 .mentor-page p { color: var(--fg-muted); }
 .mentor-page h2 { margin: 0; }
+.mentor-page .section-head { margin: 0 0 10px; }
 .mentor-summary .row { flex-wrap: wrap; gap: 6px 12px; }
 .mentor-page .plan-sessions-list { list-style: none; padding: 0; margin-block-end: 0; }
 .mentor-page .plan-session-row { align-items: flex-start; text-decoration: none; }
+.mentor-page .plan-session-btn { width: auto; padding-inline: 8px; }
 .mentor-notes { color: var(--fg-muted); font-size: 13px; overflow-wrap: anywhere; }
 .mentor-books { border-collapse: collapse; inline-size: 100%; }
 .mentor-books :is(th, td) { padding: 9px 5px; text-align: start; border-block-end: 1px solid var(--border); }
