@@ -65,7 +65,7 @@ export function PodcastPage({ contentId, clubId }: { contentId: string; clubId?:
       metadata = new MediaMetadata({
         title: episodeTitle,
         artist: item.show || '',
-        artwork: item.artwork_url ? [{ src: item.artwork_url }] : [{ src: '/assets/xaana_icon_dark.png', type: 'image/png' }],
+        artwork: item.artwork_url ? [{ src: item.artwork_url }] : [{ src: '/assets/xaana_icon_512.png?v=2027', type: 'image/png' }],
       });
       session.metadata = metadata;
     }

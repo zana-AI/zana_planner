@@ -157,7 +157,7 @@ export function FocusBar({ promisesData, onSessionComplete }: FocusBarProps) {
           if (Notification.permission === 'granted') {
             new Notification('Focus session complete', {
               body: 'Check Telegram to confirm your session.',
-              icon: '/assets/xaana_icon_dark.png',
+              icon: '/assets/xaana_icon_192.png?v=2027',
               tag: `focus-complete-${sessionId}`,
             });
           } else if (Notification.permission === 'default') {
@@ -165,7 +165,7 @@ export function FocusBar({ promisesData, onSessionComplete }: FocusBarProps) {
             if (permission === 'granted') {
               new Notification('Focus session complete', {
                 body: 'Check Telegram to confirm your session.',
-                icon: '/assets/xaana_icon_dark.png',
+                icon: '/assets/xaana_icon_192.png?v=2027',
                 tag: `focus-complete-${sessionId}`,
               });
             }

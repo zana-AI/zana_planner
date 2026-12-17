@@ -385,8 +385,8 @@ def create_webapp_api(
             <meta charset="UTF-8">
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
             <title>Xaana - Your Personal Planning Assistant</title>
-            <link rel="icon" type="image/png" href="/assets/xaana_icon_dark.png" />
-            <link rel="apple-touch-icon" href="/assets/xaana_icon_dark.png" />
+            <link rel="icon" type="image/png" href="/assets/xaana_icon_192.png?v=2027" />
+            <link rel="apple-touch-icon" href="/assets/xaana_icon_192.png?v=2027" />
             <style>
                 * {
                     margin: 0;
