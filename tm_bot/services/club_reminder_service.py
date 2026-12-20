@@ -32,6 +32,7 @@ from repositories.settings_repo import SettingsRepository
 from repositories.actions_repo import ActionsRepository
 from db.postgres_db import dt_from_utc_iso
 from services.club_leaderboard_service import compute_club_leaderboard, resolve_avatar_data_uris
+from services.club_media_archive import is_reply_only_group
 from services.reminders import days_since_activity, is_checkin_day
 from utils.logger import get_logger
 
@@ -279,6 +280,8 @@ class ClubReminderService:
             club_id = str(club["club_id"])
             club_name = str(club.get("name") or "Club")
             chat_id = club.get("telegram_chat_id")
+            if is_reply_only_group(chat_id):
+                continue
             reminder_time = str(club.get("reminder_time") or "21:00")
             language = str(club.get("language") or "en")
 
@@ -422,6 +425,8 @@ class ClubReminderService:
             club_id = str(club["club_id"])
             club_name = str(club.get("name") or "Club")
             chat_id = club.get("telegram_chat_id")
+            if is_reply_only_group(chat_id):
+                continue
             leaderboard_time = str(club.get("leaderboard_time") or "").strip()
             if not leaderboard_time:
                 continue

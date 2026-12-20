@@ -154,6 +154,21 @@ class ClubsRepository:
                 return None
             return dict(row._mapping)
 
+    def get_linked_club_id(self, chat_id: int) -> Optional[str]:
+        """Resolve a confirmed Telegram group to its active club."""
+        with get_db_session() as session:
+            ids = session.execute(
+                text("""
+                    SELECT club_id FROM clubs
+                    WHERE telegram_chat_id = :chat_id
+                      AND telegram_status IN ('ready', 'connected')
+                      AND status = 'active'
+                    LIMIT 2
+                """),
+                {"chat_id": str(chat_id)},
+            ).scalars().all()
+            return ids[0] if len(ids) == 1 else None
+
     def list_clubs(self, user_id: Optional[int] = None) -> List[Dict]:
         """List clubs (optionally filtered by user membership)."""
         with get_db_session() as session:

@@ -38,6 +38,7 @@ from llms.group_router import route_group_message, apply_budget, delay_for, Rout
 from services.planner_api_adapter import PlannerAPIAdapter
 from services.response_service import ResponseService
 from services.club_activity_detection import detect_activity_evidence
+from services.club_media_archive import archive_club_media, is_reply_only_group
 from handlers.message_handlers import MessageHandlers
 from handlers.callback_handlers import CallbackHandlers
 from handlers.messages_store import initialize_message_store, get_user_language
@@ -563,7 +564,11 @@ class PlannerBot:
                 return
 
         if ctx.input_type == "command":
-            command = (ctx.command or "").split("@", 1)[0].lower()
+            command, _, target = (ctx.command or "").lower().partition("@")
+            if target and is_reply_only_group(ctx.chat_id):
+                username, _ = await self._resolve_bot_identity(ctx)
+                if target != username:
+                    return
             if command == "status":
                 await self._reply_with_group_club_summary(ctx)
             elif command == "club":
@@ -572,6 +577,20 @@ class PlannerBot:
 
         # Skip non-text noise (stickers, gifs, etc. arrive as non-text update types)
         if ctx.input_type != "text" or not (ctx.raw_text or "").strip():
+            return
+
+        if is_reply_only_group(ctx.chat_id):
+            username, bot_id = await self._resolve_bot_identity(ctx)
+            message = ctx.platform_update.effective_message
+            reply = getattr(message, "reply_to_message", None)
+            reply_user = getattr(reply, "from_user", None)
+            mentioned = username and re.search(
+                rf"(?<![\w@])@{re.escape(username)}(?!\w)", ctx.raw_text, re.IGNORECASE
+            )
+            if mentioned or (bot_id and getattr(reply_user, "id", None) == bot_id):
+                await self._handle_group_llm_message(
+                    ctx, reply_context=self._get_group_reply_context(ctx)
+                )
             return
 
         bot_self_aliases = await self._get_bot_self_aliases(ctx)
@@ -772,6 +791,8 @@ class PlannerBot:
 
         club = self._get_club_for_group_chat(ctx.chat_id)
         if not club:
+            if is_reply_only_group(ctx.chat_id):
+                return
             # The group isn't linked to a club yet (setup still in progress).
             # Say something anyway — an arriving member met by silence is the
             # worst possible first impression of the bot.
@@ -801,6 +822,9 @@ class PlannerBot:
                 )
                 if added:
                     logger.info("club_member_sync (new_chat_members): added user %s to club %s", member_id, club["club_id"])
+
+        if is_reply_only_group(ctx.chat_id):
+            return
 
         names_str = ", ".join(human_names)
         prompt = (
@@ -2435,8 +2459,24 @@ class PlannerBot:
         except Exception as e:
             logger.warning("Could not log structured event %s: %s", event_type, e)
 
+    async def _archive_group_attachment(self, update, context) -> None:
+        chat_id = update.effective_chat.id
+        try:
+            club_id = await asyncio.to_thread(ClubsRepository().get_linked_club_id, chat_id)
+            if club_id:
+                await archive_club_media(self.root_dir, club_id, update, context.bot)
+        except Exception as error:
+            logger.warning(
+                "Could not archive club media (chat %s, update %s, %s)",
+                chat_id, update.update_id, type(error).__name__,
+            )
+
     def _register_handlers(self) -> None:
         """Register all command and message handlers. All inputs land on dispatch()."""
+        self.application.add_handler(
+            MessageHandler(filters.ChatType.GROUPS & filters.ATTACHMENT, self._archive_group_attachment),
+            group=-1,
+        )
         # All commands go through central dispatch
         for cmd in COMMAND_ROUTE_MAP:
             self.application.add_handler(CommandHandler(cmd, self.dispatch))
