@@ -1,0 +1,7 @@
+FROM zana-project-webapp:latest
+WORKDIR /app
+COPY tm_bot/mentor_reader.py /app/tm_bot/mentor_reader.py
+COPY tm_bot/db/ /app/tm_bot/db/
+ENV PYTHONPATH=/app/tm_bot PYTHONDONTWRITEBYTECODE=1
+USER 1002:1002
+CMD ["uvicorn", "mentor_reader:app", "--host", "0.0.0.0", "--port", "8080", "--no-access-log", "--no-proxy-headers", "--limit-concurrency", "8"]

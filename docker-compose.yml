@@ -1,4 +1,33 @@
 services:
+  # Independent service. Needs only one club directory and a restricted Postgres
+  # login. Never load .env.prod, the bot token or the main database URL here.
+  zana-mentor-reader:
+    profiles: ["mentor-reader"]
+    container_name: zana-mentor-reader
+    image: zana-mentor-reader:${MENTOR_READER_VERSION:-local}
+    build:
+      context: .
+      dockerfile: Dockerfile.mentor
+    user: "1002:1002"
+    env_file:
+      - path: /opt/zana-config/mentor-reader/env
+        required: false
+    volumes:
+      - type: bind
+        source: ${MENTOR_ARCHIVE:-/opt/zana-config/mentor-reader/unconfigured}
+        target: /archive
+        read_only: true
+        bind:
+          create_host_path: false
+      - /opt/zana-config/mentor-reader/pgpass:/run/pgpass:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    pids_limit: 64
+    restart: unless-stopped
+    networks: [web]
+
   # =========================
   # PRODUCTION TELEGRAM BOT
   # =========================
