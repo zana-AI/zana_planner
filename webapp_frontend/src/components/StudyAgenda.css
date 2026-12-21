@@ -1,0 +1,84 @@
+.study-agenda, .study-fold {
+  width: 100%;
+  max-width: 600px;
+  margin-inline: auto;
+  box-sizing: border-box;
+  min-width: 0;
+}
+.study-agenda { display: grid; gap: .75rem; }
+.study-today, .study-fold, .study-followups {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.study-agenda ul { list-style: none; padding: 0; margin: 0; }
+.study-agenda li { padding: .8rem 1rem; border-block-start: 1px solid var(--border); }
+.study-followups > li:first-child { border-block-start: 0; }
+.study-steps { display: grid; gap: .45rem; margin-block: .5rem; }
+.study-steps label {
+  display: flex; align-items: center; gap: .65rem; min-height: 42px;
+  line-height: 1.65; font-size: .865rem;
+}
+.study-steps label:has(input:enabled) { cursor: pointer; }
+.study-steps input[type=checkbox] {
+  appearance: none; display: grid; place-items: center; box-sizing: border-box;
+  flex: none; width: 20px; height: 20px; margin: 0; padding: 0;
+  border: 1.5px solid var(--fg-muted); border-radius: 6px; cursor: inherit;
+  background: transparent;
+}
+.study-steps input:checked { background: var(--accent); border-color: var(--accent); }
+.study-steps input:checked::before {
+  content: ''; width: 5px; height: 10px; border: solid var(--surface);
+  border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg);
+}
+.study-steps input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+@media (forced-colors: active) {
+  .study-steps input[type=checkbox] { appearance: auto; }
+  .study-steps input:checked::before { content: none; }
+}
+.study-steps input:checked + span { text-decoration: line-through; color: var(--fg-muted); }
+.study-steps [role=alert] { color: var(--bad); }
+.step-count {
+  direction: ltr; display: inline-block; font-size: .8rem; font-variant-numeric: tabular-nums;
+  color: var(--accent); font-weight: 700;
+}
+.study-today time + .step-count { margin-inline-end: .8rem; }
+.study-slot { display: flex; align-items: center; justify-content: space-between; gap: .4rem; flex-wrap: wrap; }
+.study-slot > strong { font-size: .94rem; font-weight: 700; }
+.study-slot > span, .study-day, .study-actions, .study-fold summary span { color: var(--fg-muted); font-size: .79rem; }
+.study-slot > strong + span { color: var(--accent); font-weight: 700; }
+.study-today > .study-slot, .study-date-group > .study-day {
+  padding: .8rem 1rem;
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+.study-today > .study-slot { border-radius: 12px 12px 0 0; }
+.study-today summary {
+  list-style: none; cursor: pointer; display: grid; align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .65rem;
+}
+.study-today summary .study-slot { grid-column: 1 / -1; }
+.study-today summary time, .study-today summary svg { color: var(--fg-muted); font-size: .79rem; }
+.study-today details[open] svg { transform: rotate(180deg); }
+.study-today details > .study-actions { text-align: end; }
+.study-slot h2 { font-size: 1rem; margin: 0; }
+.study-day { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.study-agenda li > .study-day { margin-bottom: .35rem; }
+.study-agenda li p { margin: .35rem 0 0; font-size: .85rem; line-height: 1.8; color: var(--fg-muted); }
+.study-actions { margin-top: .35rem; font-variant-numeric: tabular-nums; }
+.study-actions a {
+  display: inline-flex; align-items: center; min-height: 40px; padding-inline: .85rem;
+  color: var(--accent); font-weight: 700; text-decoration: none; border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.study-fold > summary {
+  display: grid; align-items: center; grid-template-columns: auto 1fr auto auto;
+  gap: .65rem; padding: .9rem 1rem; list-style: none; cursor: pointer;
+}
+.study-fold > summary::-webkit-details-marker, .study-today summary::-webkit-details-marker { display: none; }
+.study-fold[open] > summary svg:last-child { transform: rotate(180deg); }
+.study-fold > .weekly-report { padding: 0 .6rem .6rem; }
+.study-fold > .mentor-books { width: calc(100% - 1rem); margin-inline: auto; }
+.dashboard-main:not(.mentor-page) > :is(.study-agenda, .study-exams, .study-fold) { margin-block-end: .75rem; }
+.dashboard-main:not(.mentor-page) > .week-strip + .study-fold { margin-block-start: .6rem; }
+.dashboard-main:not(.mentor-page) > .study-fold:last-child { margin-block-end: 80px; }

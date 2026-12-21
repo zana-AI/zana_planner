@@ -149,6 +149,15 @@
     "adminPanel": "Admin Panel",
     "logout": "Logout"
   },
+  "studyAgenda": {
+    "today": "Today's focus",
+    "later": "Upcoming sessions",
+    "undated": "No date yet",
+    "history": "Previous sessions",
+    "unconfirmed": "Unconfirmed",
+    "record": "Record actual time",
+    "hours": "{{value}} h"
+  },
   "studyExams": {
     "heading": "Exams",
     "date": "Date",

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { apiClient, type MentorAccess, type MentorPlan } from '../api/client';
 import { formatDate, formatNumber } from '../i18n/format';
 import { StudyExamCalendar } from '../components/StudyExamCalendar';
+import { StudyAgenda, StudyBooks } from '../components/StudyAgenda';
 import './mentor.css';
 
 export function MentorPage() {
@@ -85,15 +86,9 @@ export function MentorPage() {
 }
 
 function MentorPlanView({ plan }: { plan: MentorPlan }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const hours = plan.books.reduce((total, book) => total + book.hours, 0);
   const count = plan.books.reduce((total, book) => total + book.session_count, 0);
-  const time = (value: string) => formatDate(value, {
-    timeZone: plan.timezone, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
-  });
-  const gregorian = (value: string) => formatDate(value, {
-    timeZone: plan.timezone, day: 'numeric', month: 'short',
-  }, 'en');
   const date = (value: string) => formatDate(`${value}T12:00:00Z`, { day: 'numeric', month: 'short', timeZone: 'UTC' });
   const number = (value: number) => formatNumber(value, { maximumFractionDigits: 2 });
   return (
@@ -103,31 +98,11 @@ function MentorPlanView({ plan }: { plan: MentorPlan }) {
         <div className="row"><h2 dir="auto">{plan.title}</h2><span className="label">{t('mentor.readOnly')}</span></div>
         <div className="row"><span>{plan.name}</span><strong>{t('mentor.total', { hours: number(hours), count: number(count) })}</strong></div>
       </header>
+      {plan.sessions.length
+        ? <StudyAgenda sessions={plan.sessions} timeZone={plan.timezone} />
+        : <p>{t('mentor.noSessions')}</p>}
       {plan.exam_events?.length > 0 && <StudyExamCalendar events={plan.exam_events} />}
-      <section>
-        <div className="section-head"><h2>{t('mentor.sessions')}</h2><span className="meta">{plan.timezone}</span></div>
-        {plan.sessions.length ? <ul className="plan-sessions-list">
-          {plan.sessions.map(session => (
-            <li className="plan-session-row" key={session.id}>
-              <div className="plan-session-info">
-                <strong dir="auto">{session.title}</strong>
-                <span className="plan-session-time">
-                  {[
-                    session.planned_start && time(session.planned_start),
-                    session.planned_duration_min && t('mentor.minutes', { value: number(session.planned_duration_min) }),
-                    t(`mentor.status.${session.status}`),
-                  ].filter(Boolean).join(' · ')}
-                  {session.planned_start && i18n.resolvedLanguage === 'fa' &&
-                    <> · <bdi>{gregorian(session.planned_start)}</bdi></>}
-                </span>
-                {session.notes && <span className="mentor-notes" dir="auto">{session.notes}</span>}
-              </div>
-            </li>
-          ))}
-        </ul> : <p>{t('mentor.noSessions')}</p>}
-      </section>
-      <section>
-        <div className="section-head"><h2>{t('mentor.books')}</h2></div>
+      <StudyBooks count={plan.books.length}>
         <table className="mentor-books">
           <thead><tr><th scope="col">{t('mentor.book')}</th><th scope="col">{t('mentor.time')}</th><th scope="col">{t('mentor.lastStudy')}</th></tr></thead>
           <tbody>{plan.books.map(book => (
@@ -138,7 +113,7 @@ function MentorPlanView({ plan }: { plan: MentorPlan }) {
             </tr>
           ))}</tbody>
         </table>
-      </section>
+      </StudyBooks>
     </>
   );
 }

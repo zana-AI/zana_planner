@@ -340,20 +340,35 @@ class PlanSessionsRepository:
     def toggle_checklist_item(self, item_id: int, session_id: int, user_id: int, done: bool) -> Optional[dict]:
         user = str(user_id)
         with get_db_session() as session:
-            # Verify the session belongs to this user
+            # Serialize ticks on a list so two devices cannot miss the last step.
             owner = session.execute(
-                text("SELECT id FROM plan_sessions WHERE id = :sid AND user_id = :uid"),
+                text("SELECT id FROM plan_sessions WHERE id = :sid AND user_id = :uid FOR UPDATE"),
                 {"sid": session_id, "uid": user},
             ).fetchone()
             if not owner:
                 return None
-            session.execute(
+            changed = session.execute(
                 text("""
                     UPDATE checklist_items SET done = :done
                     WHERE id = :item_id AND session_id = :session_id
                 """),
                 {"done": int(done), "item_id": item_id, "session_id": session_id},
             )
+            if not changed.rowcount:
+                return None
+            # Standalone, untimed lists (e.g. arranging a class) carry no
+            # study credit. A book or video still needs explicit completion.
+            session.execute(text("""
+                UPDATE plan_sessions SET status = :state, completed_at_utc = :completed
+                WHERE id = :sid AND user_id = :uid AND status = :previous
+                  AND promise_uuid IS NULL AND content_id IS NULL
+                  AND planned_duration_min IS NULL AND actual_duration_min IS NULL
+                  AND (:undo OR NOT EXISTS (
+                      SELECT 1 FROM checklist_items WHERE session_id = :sid AND done = 0
+                  ))
+            """), {"sid": session_id, "uid": user, "undo": not done,
+                   "state": "done" if done else "planned", "previous": "planned" if done else "done",
+                   "completed": utc_now_iso() if done else None})
         # Re-fetch with a fresh session (get_db_session commits on exit)
         return self.get(session_id, user_id)
 

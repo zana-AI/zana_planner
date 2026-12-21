@@ -19,7 +19,8 @@ export interface MentorPlan {
   exam_events: StudyExamEvent[];
   books: { id: string; title: string; hours: number; session_count: number; last_studied: string | null }[];
   sessions: { id: number; title: string | null; planned_start: string | null; planned_duration_min: number | null;
-    status: 'planned' | 'done' | 'skipped'; notes: string | null }[];
+    status: 'planned' | 'done' | 'skipped'; notes: string | null;
+    standalone?: boolean; checklist?: import('../types').PlanChecklistItem[] }[];
 }
 
 import type { 

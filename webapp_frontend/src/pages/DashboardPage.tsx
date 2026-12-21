@@ -6,6 +6,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTelegramWebApp, getDevInitData } from '../hooks/useTelegramWebApp';
 import { apiClient, ApiError, type StudyExamEvent } from '../api/client';
 import { StudyExamCalendar } from '../components/StudyExamCalendar';
+import { StudyAgenda, StudyBooks } from '../components/StudyAgenda';
 import { WeeklyReport } from '../components/WeeklyReport';
 import { LearningStart } from '../components/LearningStart';
 import type { RoutineDraft } from '../utils/learningActions';
@@ -402,7 +403,7 @@ export function DashboardPage() {
         const unfiled: UpcomingPlanSession[] = [];
         for (const s of sessions) {
           if (s.promise_id) (grouped[s.promise_id] ??= []).push(s);
-          else if (s.planned_start) unfiled.push(s);
+          else if (s.planned_start || (!s.content_id && !s.planned_duration_min && s.checklist?.length)) unfiled.push(s);
         }
         setSessionsByPromise(grouped);
         setUnfiledSessions(unfiled);
@@ -512,13 +513,39 @@ export function DashboardPage() {
   
   // Determine if user is authenticated
   const isAuthenticated = !!(initData || getDevInitData() || localStorage.getItem('telegram_auth_token') || allowLocalMockData);
-  const showLearningStart = isCurrentWeek && promiseCount + taskCount + distractionCount === 0 && unfiledSessions.length === 0;
+  const studyMode = examEvents.length > 0;
+  const datedSessions = unfiledSessions.filter(session => session.planned_start);
+  const showLearningStart = !studyMode && isCurrentWeek && promiseCount + taskCount + distractionCount === 0 && datedSessions.length === 0;
   const shouldShowOlderPromises = !!olderPromisesData && (showOlderPromises || promiseCount === 0);
+
+  const promiseReport = promisesData && (
+    <WeeklyReport
+      data={promisesData}
+      onRefresh={handleRefresh}
+      hideHeader
+      hideProgress
+      useV2Cards
+      sessionsByPromise={sessionsByPromise}
+      onOpenDetail={handleOpenDetail}
+    />
+  );
 
   return (
     <div className="dashboard app">
       <main className="app-shell-main-v2 dashboard-main">
-        {examEvents.length > 0 && <StudyExamCalendar events={examEvents} />}
+        {studyMode && isCurrentWeek && <StudyAgenda
+          sessions={[...Object.values(sessionsByPromise).flat(), ...unfiledSessions]}
+          timeZone={examEvents.find(event => event.time_zone)?.time_zone ?? undefined}
+          onChecklistChange={updated => {
+            const sync = (session: UpcomingPlanSession) => session.id === updated.id
+              ? { ...session, checklist: updated.checklist, status: updated.status } : session;
+            setUnfiledSessions(previous => previous.map(sync));
+            setSessionsByPromise(previous => Object.fromEntries(
+              Object.entries(previous).map(([id, sessions]) => [id, sessions.map(sync)]),
+            ));
+          }}
+        />}
+        {studyMode && <StudyExamCalendar events={examEvents} />}
         <div className="week-strip">
           <button
             type="button"
@@ -571,14 +598,14 @@ export function DashboardPage() {
           </div>
         )}
 
-        {unfiledSessions.length > 0 && (
+        {!studyMode && datedSessions.length > 0 && (
           <section className="next-up">
             <div className="section-head">
               <h2>{t('dashboard.nextUp')}</h2>
               <span className="meta">{t('dashboard.nextUpHint')}</span>
             </div>
             <div className="next-up-list">
-              {unfiledSessions.map((session) => (
+              {datedSessions.map((session) => (
                 <button
                   key={session.id}
                   type="button"
@@ -603,21 +630,17 @@ export function DashboardPage() {
 
         {promisesData && (
           <>
-            <div className="section-head">
-              <h2>{t('dashboard.promises')}</h2>
-              <span className="meta">
-                {promiseCount > 0 ? t('dashboard.activeCount', { count: promiseCount }) : t('common.noneYet')}
-              </span>
-            </div>
-            <WeeklyReport
-              data={promisesData}
-              onRefresh={handleRefresh}
-              hideHeader
-              hideProgress
-              useV2Cards
-              sessionsByPromise={sessionsByPromise}
-              onOpenDetail={handleOpenDetail}
-            />
+            {studyMode ? <StudyBooks count={promiseCount}>{promiseReport}</StudyBooks> : (
+              <>
+                <div className="section-head">
+                  <h2>{t('dashboard.promises')}</h2>
+                  <span className="meta">
+                    {promiseCount > 0 ? t('dashboard.activeCount', { count: promiseCount }) : t('common.noneYet')}
+                  </span>
+                </div>
+                {promiseReport}
+              </>
+            )}
             {olderPromiseCount > 0 ? (
               <button
                 type="button"

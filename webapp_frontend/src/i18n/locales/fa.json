@@ -149,6 +149,15 @@
     "adminPanel": "پنل مدیریت",
     "logout": "خروج"
   },
+  "studyAgenda": {
+    "today": "تمرکز امروز",
+    "later": "نوبت‌های بعدی",
+    "undated": "بدون تاریخ",
+    "history": "نوبت‌های گذشته",
+    "unconfirmed": "تأیید نشده",
+    "record": "ثبت زمان واقعی",
+    "hours": "{{value}} ساعت"
+  },
   "studyExams": {
     "heading": "آزمون‌ها",
     "date": "تاریخ",

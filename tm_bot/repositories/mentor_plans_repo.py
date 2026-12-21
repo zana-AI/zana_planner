@@ -78,7 +78,14 @@ class MentorPlansRepository:
                 ORDER BY hours DESC, p.current_id
             """), params).mappings().all()
             sessions = session.execute(text("""
-                SELECT s.id, s.title, s.planned_start, s.planned_duration_min, s.status, s.notes
+                SELECT s.id, s.title, s.planned_start, s.planned_duration_min, s.status, s.notes,
+                    (s.promise_uuid IS NULL AND s.content_id IS NULL AND s.planned_duration_min IS NULL) AS standalone,
+                    COALESCE((
+                        SELECT json_agg(json_build_object(
+                            'id', c.id, 'text', c.text, 'done', c.done = 1, 'position', c.position
+                        ) ORDER BY c.position, c.id)
+                        FROM checklist_items c WHERE c.session_id = s.id
+                    ), '[]'::json) AS checklist
                 FROM mentor_plan_access g
                 JOIN plan_sessions s ON s.user_id = g.learner_id AND s.id = ANY(g.session_ids)
                 WHERE g.learner_id = :learner_id AND g.mentor_id = :mentor_id
